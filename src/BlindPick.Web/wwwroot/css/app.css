@@ -161,3 +161,11 @@ input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 1px
 .toggle button:hover { background: rgba(56, 232, 255, .12); }
 .toggle button.on { background: linear-gradient(135deg, var(--accent), #7fb4ff); color: #02121a; }
 .toggle button:disabled { opacity: .6; cursor: default; }
+
+.qr { width: min(13rem, 100%); margin: 0 auto .9rem; background: #fff; }
+.qr svg { display: block; width: 100%; height: auto; }
+@media (max-width: 30rem) {
+    .row { flex-wrap: wrap; }
+    .row input { flex-basis: 100%; }
+    .row .btn { flex: 1; }
+}

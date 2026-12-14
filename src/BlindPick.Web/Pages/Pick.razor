@@ -1,5 +1,6 @@
 @page "/pick/{Id:guid}"
 @using Microsoft.JSInterop
+@using QRCoder
 @using System.Security.Cryptography
 @implements IDisposable
 @inject Api Api
@@ -38,10 +39,15 @@ else
     {
         <div class="panel">
             <p class="label">Invite link</p>
-            <p class="muted">The first person who opens it takes the second seat.</p>
+            <p class="muted">Scan the code or send the link. The first person who opens it takes the second seat.</p>
+            <div class="qr" role="img" aria-label="QR code of the invite link">@_qr</div>
             <div class="row">
                 <input readonly value="@Nav.Uri" aria-label="Link" @onfocus="SelectAsync" />
                 <button type="button" class="btn ghost" @onclick="CopyAsync">@(_copied ? "Copied" : "Copy")</button>
+                @if (_canShare)
+                {
+                    <button type="button" class="btn ghost" @onclick="ShareAsync">Share</button>
+                }
             </div>
         </div>
     }
@@ -98,6 +104,8 @@ else
     private string _right = "";
     private bool _busy;
     private bool _copied;
+    private bool _canShare;
+    private MarkupString _qr;
     private int _side;
 
     private const int Left = 1;
@@ -107,6 +115,10 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        _qr = QrCode(Nav.Uri);
+        try { _canShare = await Js.InvokeAsync<bool>("app.canShare"); }
+        catch (JSException) { }
+
         _token = await Preferences.GetStringAsync($"token.{Id}") ?? "";
         if (_token.Length == 0)
         {
@@ -186,6 +198,19 @@ else
         }
         catch (HttpRequestException) { _message = "No connection to the server – please try again."; }
         finally { _busy = false; }
+    }
+
+    private static MarkupString QrCode(string text)
+    {
+        using var data = QRCodeGenerator.GenerateQrCode(text, QRCodeGenerator.ECCLevel.M);
+        using var svg = new SvgQRCode(data);
+        return new MarkupString(svg.GetGraphic(4, "#04070d", "#ffffff", true, SvgQRCode.SizingMode.ViewBoxAttribute));
+    }
+
+    private async Task ShareAsync()
+    {
+        try { await Js.InvokeVoidAsync("app.share", Nav.Uri); }
+        catch (JSException) { }
     }
 
     private async Task CopyAsync()
