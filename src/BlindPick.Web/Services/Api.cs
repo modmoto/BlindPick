@@ -32,16 +32,6 @@ public sealed class Api(HttpClient http)
         response.EnsureSuccessStatusCode();
         return new GameResult(await response.Content.ReadFromJsonAsync<GameDto>(), null);
     }
-
-    public Task<MeDto?> MeAsync() => http.GetFromJsonAsync<MeDto>("api/me");
-
-    public async Task RequestSyncAsync() => (await http.PostAsync("api/admin/sync", null)).EnsureSuccessStatusCode();
-
-    public async Task OpenDashboardSessionAsync() =>
-        (await http.PostAsync("api/admin/dashboard-session", null)).EnsureSuccessStatusCode();
-
-    public async Task CloseDashboardSessionAsync() =>
-        (await http.DeleteAsync("api/dashboard-session")).EnsureSuccessStatusCode();
 }
 
 public sealed record GameResult(GameDto? Game, string? Error);

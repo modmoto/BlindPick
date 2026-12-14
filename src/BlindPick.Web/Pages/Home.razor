@@ -4,15 +4,16 @@
 
 <PageTitle>BlindPick</PageTitle>
 
-<h1>Pick a list, blind</h1>
-<p class="muted">Both players write two lists and lock in one. Only when both have chosen, the chosen lists are revealed.</p>
-
-<button type="button" disabled="@_busy" @onclick="CreateAsync">Create list pick</button>
-
-@if (_message is not null)
-{
-    <p class="error" role="status">@_message</p>
-}
+<div class="hero">
+    <div class="emblem" aria-hidden="true"><span></span></div>
+    <p class="tagline">Two lists. One pick. No peeking.</p>
+    <p class="muted">Both players lock in a list blindly. Only when both have chosen, the picks are revealed.</p>
+    <button type="button" class="btn big" disabled="@_busy" @onclick="CreateAsync">Create list pick</button>
+    @if (_message is not null)
+    {
+        <p class="error" role="status">@_message</p>
+    }
+</div>
 
 @code {
     private bool _busy;

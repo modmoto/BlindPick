@@ -20,7 +20,7 @@ Hexagonal (ports & adapters). UI is replaceable, the API is the only interface.
 | 6 | The app polls the game every 2 seconds | Simple, no push channel needed |
 | 7 | Concurrent writes use a version number on the game document | Two players joining or choosing at once must not overwrite each other |
 | 8 | Daily Hangfire job deletes games older than 30 days | Links are throwaway |
-| 9 | Sign-in with the shared identity provider, role `admin-blindpick` | One account for all apps, no passwords stored here |
+| 9 | No sign-in at all, no admin area; the Hangfire dashboard exists only in the sync process, which listens inside the container | The site is fully anonymous; deviates from the template, which always has a login |
 
 ## Open points
 

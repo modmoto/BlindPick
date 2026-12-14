@@ -9,73 +9,85 @@
 
 <PageTitle>BlindPick</PageTitle>
 
-<h1>List pick</h1>
-
 @if (_error is not null)
 {
-    <p class="error" role="alert">@_error</p>
+    <div class="panel center"><p class="error" role="alert">@_error</p><a class="btn" href="">Back to base</a></div>
 }
 else if (_game is null)
 {
-    <p class="muted">Loading …</p>
+    <p class="muted center-text">Establishing link �</p>
 }
 else
 {
+    <div class="status">
+        @if (_game.OpponentJoined)
+        {
+            <span class="chip ok"><i></i>Opponent connected</span>
+        }
+        else
+        {
+            <span class="chip wait"><i></i>Waiting for opponent</span>
+        }
+        @if (_game.HasChosen && _game.OpponentList is null)
+        {
+            <span class="chip wait"><i></i>@(_game.OpponentHasChosen ? "Revealing" : "Opponent is choosing")</span>
+        }
+    </div>
+
     @if (!_game.OpponentJoined)
     {
-        <p>Send this link to your opponent. The first person who opens it takes the second seat.</p>
-        <div class="row">
-            <input readonly value="@Nav.Uri" aria-label="Link" @onfocus="SelectAsync" />
-            <button type="button" class="secondary" @onclick="CopyAsync">@(_copied ? "Copied" : "Copy")</button>
+        <div class="panel">
+            <p class="label">Invite link</p>
+            <p class="muted">The first person who opens it takes the second seat.</p>
+            <div class="row">
+                <input readonly value="@Nav.Uri" aria-label="Link" @onfocus="SelectAsync" />
+                <button type="button" class="btn ghost" @onclick="CopyAsync">@(_copied ? "Copied" : "Copy")</button>
+            </div>
         </div>
-        <p class="muted">Waiting for your opponent …</p>
-    }
-    else
-    {
-        <p class="muted">Your opponent is connected.</p>
     }
 
     @if (_game.OpponentList is not null)
     {
         <div class="lists">
-            <section>
-                <h2>Your list</h2>
+            <section class="panel you">
+                <p class="label">You</p>
                 <pre class="list-text">@_game.MyList</pre>
             </section>
-            <section>
-                <h2>Opponent's list</h2>
+            <section class="panel foe">
+                <p class="label">Opponent</p>
                 <pre class="list-text">@_game.OpponentList</pre>
             </section>
         </div>
     }
     else if (_game.HasChosen)
     {
-        <h2>Your list</h2>
-        <pre class="list-text">@_game.MyList</pre>
-        <p class="muted">@(_game.OpponentHasChosen ? "Revealing …" : "Waiting for your opponent to choose …")</p>
+        <section class="panel you">
+            <p class="label">Your locked pick</p>
+            <pre class="list-text">@_game.MyList</pre>
+        </section>
     }
     else
     {
         <div class="lists">
-            <section>
-                <h2>Left list</h2>
+            <section class="panel">
+                <p class="label">Left list</p>
                 <textarea @bind="_left" @bind:after="SaveDraftAsync" maxlength="@Game.MaxListLength" rows="10"
                           aria-label="Left list"></textarea>
-                <button type="button" disabled="@_busy" @onclick="@(() => ChooseAsync(_left))">Choose left list</button>
+                <button type="button" class="btn" disabled="@_busy" @onclick="@(() => ChooseAsync(_left))">Choose left list</button>
             </section>
-            <section>
-                <h2>Right list</h2>
+            <section class="panel">
+                <p class="label">Right list</p>
                 <textarea @bind="_right" @bind:after="SaveDraftAsync" maxlength="@Game.MaxListLength" rows="10"
                           aria-label="Right list"></textarea>
-                <button type="button" disabled="@_busy" @onclick="@(() => ChooseAsync(_right))">Choose right list</button>
+                <button type="button" class="btn" disabled="@_busy" @onclick="@(() => ChooseAsync(_right))">Choose right list</button>
             </section>
         </div>
-        <p class="muted">Your choice is final.</p>
+        <p class="muted center-text">Your choice is final.</p>
     }
 
     @if (_message is not null)
     {
-        <p class="error" role="status">@_message</p>
+        <p class="error center-text" role="status">@_message</p>
     }
 }
 

@@ -13,7 +13,6 @@ public static class DependencyInjection
         services.AddScoped<JoinGame>();
         services.AddScoped<ChooseList>();
         services.AddScoped<GetGame>();
-        services.AddScoped<RequestCleanup>();
         return services;
     }
 
@@ -21,6 +20,7 @@ public static class DependencyInjection
     public static IServiceCollection AddSync(this IServiceCollection services)
     {
         services.AddScoped<CleanupGames>();
+        services.AddScoped<RequestCleanup>();
         return services;
     }
 }
