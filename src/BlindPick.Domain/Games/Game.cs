@@ -12,7 +12,7 @@ public enum Side
 
 /// <summary>What one participant may see of a game. The opponent's pick stays null until both have picked.</summary>
 public sealed record PlayerView(bool IsPlayer, bool OpponentJoined, bool HasChosen, bool OpponentHasChosen,
-    string ListA, string ListB, Side? Pick, string? OpponentList)
+    string ListA, string ListB, Side? Pick, Side? OpponentPick, string? OpponentList)
 {
     public string? MyList => Pick switch { Side.A => ListA.Trim(), Side.B => ListB.Trim(), _ => null };
 }
@@ -71,23 +71,20 @@ public sealed class Game
         var b = listB ?? "";
         if (a.Length > MaxListLength || b.Length > MaxListLength)
             throw new DomainException($"A list has at most {MaxListLength} characters.");
-        if (pick is { } side)
-        {
-            if (!Enum.IsDefined(side)) throw new DomainException("Unknown list.");
-            if (string.IsNullOrWhiteSpace(side == Side.A ? a : b)) throw new DomainException("Please write a list first.");
-        }
+        if (pick is { } side && !Enum.IsDefined(side)) throw new DomainException("Unknown list.");
         (player.ListA, player.ListB, player.Pick) = (a, b, pick);
     }
 
     public PlayerView ViewFor(string? token)
     {
         var me = string.IsNullOrEmpty(token) ? null : Find(token);
-        if (me is null) return new PlayerView(false, _players.Count > 0, false, false, "", "", null, null);
+        if (me is null) return new PlayerView(false, _players.Count > 0, false, false, "", "", null, null, null);
 
         var other = _players.FirstOrDefault(p => p != me);
         var revealed = me.Pick is not null && other?.Pick is not null;
         return new PlayerView(true, other is not null, me.Pick is not null, other?.Pick is not null,
-            me.ListA, me.ListB, me.Pick, revealed ? other!.Picked : null);
+            me.ListA, me.ListB, me.Pick, revealed ? other!.Pick : null,
+            revealed ? other!.Picked : null);
     }
 
     private Player? Find(string token) =>

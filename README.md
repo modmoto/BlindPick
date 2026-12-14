@@ -25,7 +25,9 @@ and the picks are revealed only when both have chosen.</p>
 ## Good to know
 
 - **Blind for real.** Your opponent only ever gets the list you picked, and only once both of you have picked.
-- **Nothing gets lost.** Both lists and your pick are saved while you type, so closing the tab is fine.
+- **Nothing gets lost.** Both lists and your pick are saved while you type, so closing the tab is fine. Your lists are the
+  default in your next game.
+- **No text needed.** A name is enough, and even an empty list can be picked.
 - **Fully anonymous.** No login, no cookies, no tracking. A random key in the browser's local storage proves your seat
   (not shared between devices).
 - **Throwaway.** A daily Hangfire job deletes games older than 30 days.

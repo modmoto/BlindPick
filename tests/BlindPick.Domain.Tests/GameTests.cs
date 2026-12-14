@@ -97,15 +97,15 @@ public class GameTests
         Assert.Throws<DomainException>(() => game.Save(A, "one", "", null));
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("  ")]
-    public void An_empty_list_cannot_be_picked(string? list)
+    [Fact]
+    public void An_empty_list_can_be_picked()
     {
-        var game = NewGame();
-        game.Join(A);
+        var game = NewGameWithBoth();
+        game.Save(A, null, "other", Side.A);
+        game.Save(B, "x", "", Side.B);
 
-        Assert.Throws<DomainException>(() => game.Save(A, list, "other", Side.A));
+        var view = game.ViewFor(B);
+        Assert.Equal((Side.A, ""), (view.OpponentPick, view.OpponentList));
     }
 
     [Fact]

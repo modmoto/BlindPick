@@ -37,7 +37,7 @@ else
         {
             <span class="chip wait"><i></i>Waiting for opponent</span>
         }
-        @if (_game.HasChosen && _side != 0 && _game.OpponentList is null)
+        @if (_game.OpponentJoined && _game.HasChosen && _side != 0 && _game.OpponentList is null)
         {
             <span class="chip wait"><i></i>@(_game.OpponentHasChosen ? "Revealing" : "Opponent is choosing")</span>
         }
@@ -57,6 +57,11 @@ else
         </div>
     }
 
+    @if (_game.OpponentList is null && _side != 0 && string.IsNullOrWhiteSpace(_side == Left ? _left : _right))
+    {
+        <p class="hint" role="status">List @Name(_side) is empty. Your opponent will only see "@Name(_side)".</p>
+    }
+
     @if (_message is not null)
     {
         <p class="error center-text" role="status">@_message</p>
@@ -66,12 +71,12 @@ else
     {
         <div class="lists">
             <section class="panel you">
-                <p class="label">You</p>
-                <pre class="list-text">@_game.MyList</pre>
+                <p class="label">You · List @Name(_game.Pick)</p>
+                <pre class="list-text">@Shown(_game.MyList)</pre>
             </section>
             <section class="panel foe">
-                <p class="label">Opponent</p>
-                <pre class="list-text">@_game.OpponentList</pre>
+                <p class="label">Opponent · List @Name(_game.OpponentPick)</p>
+                <pre class="list-text">@Shown(_game.OpponentList)</pre>
             </section>
         </div>
     }
@@ -81,12 +86,12 @@ else
             <section class="panel">
                 <p class="label">List A</p>
                 <textarea @bind="_left" @bind:event="oninput" @bind:after="EditedAsync" @onblur="LeftFieldAsync" maxlength="@Game.MaxListLength"
-                          rows="10" aria-label="List A"></textarea>
+                          rows="10" aria-label="List A" placeholder="Name or paste list …"></textarea>
             </section>
             <section class="panel">
                 <p class="label">List B</p>
                 <textarea @bind="_right" @bind:event="oninput" @bind:after="EditedAsync" @onblur="LeftFieldAsync" maxlength="@Game.MaxListLength"
-                          rows="10" aria-label="List B"></textarea>
+                          rows="10" aria-label="List B" placeholder="Name or paste list …"></textarea>
             </section>
         </div>
         <p class="muted center-text">Editing a list takes your pick back. You can switch until your opponent has picked too.</p>
@@ -128,6 +133,9 @@ else
     [Parameter] public Guid Id { get; set; }
 
     private string TokenKey => $"token.{Id}";
+
+    /// <summary>The lists typed last on this device, the default in the next game.</summary>
+    private const string ListsKey = "lists";
 
     /// <summary>What the server has not confirmed yet, so it survives a closed tab while offline.</summary>
     private string DraftKey => $"draft.{Id}";
@@ -177,9 +185,12 @@ else
         if (_game is null) return;
         (_left, _right, _side) = (_game.ListA, _game.ListB, _game.Pick);
 
-        var draft = await Preferences.GetStringAsync(DraftKey);
-        if (string.IsNullOrEmpty(draft) || _game.OpponentList is not null) return;
-        (_left, _right, _side) = JsonSerializer.Deserialize<Draft>(draft)!;
+        if (_game.OpponentList is not null) return;
+        var stored = await Preferences.GetStringAsync(DraftKey);
+        var untouched = string.IsNullOrEmpty(stored) && _side == 0 && _left.Length == 0 && _right.Length == 0;
+        if (untouched) stored = await Preferences.GetStringAsync(ListsKey);
+        if (string.IsNullOrEmpty(stored)) return;
+        (_left, _right, _side) = JsonSerializer.Deserialize<Draft>(stored)!;
         await SyncAsync();
     }
 
@@ -210,6 +221,7 @@ else
     {
         var takesPickBack = _side != 0;
         _side = 0;
+        await Preferences.SetStringAsync(ListsKey, JsonSerializer.Serialize(new Draft(_left, _right, 0)));
         if (takesPickBack)
         {
             await SyncAsync();
@@ -292,6 +304,10 @@ else
 
     private string Label(int side, string name) =>
         _side != side ? $"Pick list {name}" : Confirmed(side) ? $"Picked list {name}" : $"Picking list {name} …";
+
+    private static string Name(int side) => side == Left ? "A" : "B";
+
+    private static string Shown(string? list) => string.IsNullOrEmpty(list) ? "Nothing written down." : list;
 
     private void OpenInvite() => (_inviting, _leaving) = (true, false);
 

@@ -22,6 +22,7 @@ Hexagonal (ports & adapters). UI is replaceable, the API is the only interface.
 | 8 | Daily Hangfire job deletes games older than 30 days | Links are throwaway |
 | 9 | No sign-in at all, no admin area; the Hangfire dashboard exists only in the sync process, which listens inside the container | The site is fully anonymous; deviates from the template, which always has a login |
 | 10 | Invite by QR code (generated in the browser with QRCoder) or copied link, in an overlay opened on demand that closes once the opponent joins; no NFC | Web pages cannot talk phone to phone, Web NFC only reads tags and is missing on iOS; the link never goes to a third party |
+| 11 | Lists need no text, an empty one can be picked (with a hint). The lists typed last stay in the browser as the default of the next game, without a clear button. On phones the fields are small until edited | At the table a word like "Firebats" is enough; the same two lists are used over a tournament |
 
 ## Open points
 

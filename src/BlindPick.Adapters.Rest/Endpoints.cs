@@ -31,5 +31,5 @@ internal static class Endpoints
 
     private static GameDto ToDto(PlayerView v) =>
         new(v.IsPlayer, v.OpponentJoined, v.HasChosen, v.OpponentHasChosen, v.ListA, v.ListB, (int?)v.Pick ?? 0, v.MyList,
-            v.OpponentList);
+            (int?)v.OpponentPick ?? 0, v.OpponentList);
 }
