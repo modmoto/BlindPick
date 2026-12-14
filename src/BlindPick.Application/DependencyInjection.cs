@@ -11,16 +11,8 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<CreateGame>();
         services.AddScoped<JoinGame>();
-        services.AddScoped<SaveLists>();
+        services.AddScoped<SubmitDraft>();
         services.AddScoped<GetGame>();
-        return services;
-    }
-
-    /// <summary>Only for the sync process.</summary>
-    public static IServiceCollection AddSync(this IServiceCollection services)
-    {
-        services.AddScoped<CleanupGames>();
-        services.AddScoped<RequestCleanup>();
         return services;
     }
 }

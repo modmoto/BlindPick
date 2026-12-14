@@ -21,15 +21,17 @@ internal static class Endpoints
                 ? Unchanged.OrOk(http, ToDto(view))
                 : Results.NotFound());
 
-        api.MapPut("/games/{id:guid}/lists", async (Guid id, SaveListsDto body, HttpRequest request, SaveLists save,
+        api.MapPut("/games/{id:guid}/lists", async (Guid id, SubmitDraftDto body, HttpRequest request, SubmitDraft submit,
                 CancellationToken ct) =>
-            ToDto(await save.ExecuteAsync(id, Token(request), body.ListA, body.ListB,
-                body.Pick == 0 ? null : (Side)body.Pick, ct)));
+            body.Revision is not { } revision
+                ? Results.Json(new ErrorDto("Reload BlindPick before submitting."), statusCode: 428)
+                : Results.Ok(ToDto(await submit.ExecuteAsync(id, Token(request), body.ListA, body.ListB,
+                    body.Pick == 0 ? null : (Side)body.Pick, revision, ct))));
     }
 
     private static string? Token(HttpRequest request) => request.Headers["X-Player-Token"].FirstOrDefault();
 
     private static GameDto ToDto(PlayerView v) =>
         new(v.IsPlayer, v.OpponentJoined, v.HasChosen, v.OpponentHasChosen, v.ListA, v.ListB, (int?)v.Pick ?? 0, v.MyList,
-            (int?)v.OpponentPick ?? 0, v.OpponentList);
+            (int?)v.OpponentPick ?? 0, v.OpponentList, v.Revision);
 }

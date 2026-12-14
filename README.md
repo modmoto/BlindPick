@@ -25,17 +25,18 @@ and the picks are revealed only when both have chosen.</p>
 ## Good to know
 
 - **Blind for real.** Your opponent only ever gets the list you picked, and only once both of you have picked.
-- **Nothing gets lost.** Both lists and your pick are saved while you type, so closing the tab is fine. Your lists are the
-  default in your next game.
+- **Drafts.** The browser keeps pending changes locally when storage is available. If another tab changes
+  your pick, review both versions before submitting. Only server-confirmed choices count at reveal.
+  Your last lists are the default in your next game.
 - **No text needed.** A name is enough, and even an empty list can be picked.
 - **Fully anonymous.** No login, no cookies, no tracking. A random key in the browser's local storage proves your seat
   (not shared between devices).
-- **Throwaway.** A daily Hangfire job deletes games older than 30 days.
+- **Throwaway.** MongoDB automatically expires games after 30 days. Removal is asynchronous.
 - **PWA.** Installable and works offline for the app shell; playing needs a connection.
 
 ## Under the hood
 
-.NET 11, ASP.NET API hosting a Blazor WebAssembly PWA, MongoDB, and a separate Hangfire process for the cleanup.
+.NET 11, ASP.NET API hosting a Blazor WebAssembly PWA and MongoDB 5.1+.
 Hexagonal architecture (`Domain`, `Application`, `Adapters.*`, `Web`), see [docs/design.md](docs/design.md).
 
 ## Run locally
@@ -48,19 +49,16 @@ App and API (http://localhost:5180):
 dotnet run --project src/BlindPick.Adapters.Rest --launch-profile http
 ```
 
-Sync process (http://localhost:5181, jobs at `/hangfire`, local access only):
-
-```bash
-dotnet run --project src/BlindPick.Adapters.Sync --launch-profile http
-```
-
 Tests:
 
 ```bash
 dotnet test
 ```
 
-In Rider: use the shared run configs from `.run/`.
+To include the MongoDB integration test, run `BLINDPICK_TEST_MONGO=mongodb://localhost:27017 dotnet test`
+against a disposable local instance. The test creates and removes a unique database.
+
+In Rider: use the shared run configuration from `.run/`.
 
 ## PWA
 
@@ -78,7 +76,9 @@ Open the page once, stop the server, reload.
 
 ## Release (Azure DevOps)
 
-One Docker image for the app (port 80) and the sync process. The sync only listens inside the container (`SYNC_URLS`).
+One Docker image for the app (port 80). On upgrade the database user needs `collMod` to convert the existing CreatedAt index to TTL.
+Older PWA clients must reload before submitting changes. PUT requests include the player's last confirmed
+`revision`. An unversioned local draft requires review before it can replace the server state.
 
 ```bash
 docker build -t blindpick .

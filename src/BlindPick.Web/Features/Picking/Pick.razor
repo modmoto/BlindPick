@@ -1,0 +1,220 @@
+@page "/pick/{Id:guid}"
+@using Microsoft.JSInterop
+@implements IDisposable
+@inject Api Api
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+<PageTitle>BlindPick</PageTitle>
+
+@if (_error is not null)
+{
+    <div class="panel center"><p class="error" role="alert">@_error</p><a class="btn" href="">Back to base</a></div>
+}
+else if (_game is null)
+{
+    <p class="muted center-text" role="status">@(_session.Offline ? "No connection, trying again …" : "Establishing link …")</p>
+}
+else
+{
+    <div class="status">
+        @if (_session.Offline)
+        {
+            <span class="chip bad" role="alert"><i></i>@(_unsent && !_session.StorageFailed ? "Offline, saved on this device" : "Offline")</span>
+        }
+        else if (_session.Sending)
+        {
+            <span class="chip wait" role="status"><i></i>Saving …</span>
+        }
+        @if (_game.OpponentJoined)
+        {
+            <span class="chip ok"><i></i>Opponent connected</span>
+        }
+        else
+        {
+            <span class="chip wait"><i></i>Waiting for opponent</span>
+        }
+        @if (_game.OpponentJoined && _game.HasChosen && _side != 0 && _game.OpponentList is null)
+        {
+            <span class="chip wait"><i></i>@(_game.OpponentHasChosen ? "Revealing" : "Opponent is choosing")</span>
+        }
+        @if (!_game.OpponentJoined)
+        {
+            <button type="button" class="btn invite" @onclick="OpenInvite">Invite</button>
+        }
+    </div>
+
+    @if (_game.OpponentList is null)
+    {
+        <div class="toggle" role="group" aria-label="Your pick">
+            <button type="button" class="@Highlight(Left)" aria-pressed="@(_side == Left ? "true" : "false")"
+                    @onclick="@(() => Choose(Left))">@Label(Left, "A")</button>
+            <button type="button" class="@Highlight(Right)" aria-pressed="@(_side == Right ? "true" : "false")"
+                    @onclick="@(() => Choose(Right))">@Label(Right, "B")</button>
+        </div>
+    }
+
+    @if (_game.OpponentList is null && _side != 0 && string.IsNullOrWhiteSpace(_side == Left ? _left : _right))
+    {
+        <p class="hint" role="status">List @Name(_side) is empty. Your opponent will only see "@Name(_side)".</p>
+    }
+
+    @if (_session.StorageFailed)
+    {
+        <p class="error" role="alert">Browser storage unavailable or changed in another tab. Keep this page open.</p>
+    }
+    @if (_session.Conflict && _game.OpponentList is null)
+    {
+        <div class="panel center">
+            <p role="alert">Your draft differs from the server. Server pick: @(_game.Pick == 0 ? "none" : Name(_game.Pick)).</p>
+            <details><summary>Server lists</summary><pre class="list-text">A: @_game.ListA
+B: @_game.ListB</pre></details>
+            <button class="btn" @onclick="() => _session.Resolve(false)">Use server</button>
+            <button class="btn" @onclick="() => _session.Resolve(true)">Submit my draft</button>
+        </div>
+    }
+    else if (_session.Local is not null && _game.OpponentList is not null)
+    {
+        <details><summary>Game locked before your latest changes. View unsent draft</summary>
+            <pre class="list-text">A: @_session.Local.ListA
+B: @_session.Local.ListB</pre>
+        </details>
+    }
+    else if (_session.Message is not null)
+    {
+        <p class="error center-text" role="status">@_session.Message</p>
+    }
+
+    @if (_game.OpponentList is not null)
+    {
+        <div class="lists">
+            <section class="panel you">
+                <p class="label">You · List @Name(_game.Pick)</p>
+                <pre class="list-text">@Shown(_game.MyList)</pre>
+            </section>
+            <section class="panel foe">
+                <p class="label">Opponent · List @Name(_game.OpponentPick)</p>
+                <pre class="list-text">@Shown(_game.OpponentList)</pre>
+            </section>
+        </div>
+    }
+    else
+    {
+        @if (_editing != 0)
+        {
+            <div class="dim" @onclick="DoneAsync"></div>
+        }
+        <div class="lists edit">
+            <section class="panel @Editing(Left)">
+                <p class="label">List A</p>
+                <textarea @bind="_left" @bind:event="oninput" @bind:after="Edited" @onfocus="() => _editing = Left"
+                          @onblur="_session.Flush" maxlength="@Game.MaxListLength" rows="10" aria-label="List A"
+                          placeholder="Name or list …"></textarea>
+                <button type="button" class="btn done" @onclick="DoneAsync">Done</button>
+            </section>
+            <section class="panel @Editing(Right)">
+                <p class="label">List B</p>
+                <textarea @bind="_right" @bind:event="oninput" @bind:after="Edited" @onfocus="() => _editing = Right"
+                          @onblur="_session.Flush" maxlength="@Game.MaxListLength" rows="10" aria-label="List B"
+                          placeholder="Name or list …"></textarea>
+                <button type="button" class="btn done" @onclick="DoneAsync">Done</button>
+            </section>
+        </div>
+        <p class="muted center-text">Editing a list takes your pick back. You can switch until your opponent has picked too.</p>
+    }
+}
+
+@if (_inviting && _game is not null)
+{
+    <InviteOverlay Url="@Nav.Uri" Joined="_game.OpponentJoined" Leaving="_leaving" OnClose="CloseInviteAsync" />
+}
+
+@code {
+    private const int Left = 1;
+    private const int Right = 2;
+
+    [Parameter] public Guid Id { get; set; }
+    private GameSession _session = null!;
+    private GameDto? _game => _session.Game;
+    private string? _error => _session.Error;
+    private bool _unsent => _session.Local is not null;
+    private string _left = "";
+    private string _right = "";
+    private int _side;
+    private int _editing;
+    private bool _inviting;
+    private bool _leaving;
+    private bool _connected;
+
+    protected override void OnInitialized()
+    {
+        _session = new GameSession(Id, Api, (IJSInProcessRuntime)Js);
+        _session.Changed += Refresh;
+        _ = _session.RunAsync();
+    }
+
+    private void Refresh()
+    {
+        if (_game is { } game)
+        {
+            (_left, _right, _side) = _session.Local ?? Draft.From(game);
+            if (_inviting && !_connected && game.OpponentJoined) _ = ConnectedAsync();
+        }
+        StateHasChanged();
+    }
+
+    private async Task ConnectedAsync()
+    {
+        _connected = true;
+        await Task.Delay(1300);
+        var closing = CloseInviteAsync();
+        StateHasChanged();
+        await closing;
+        StateHasChanged();
+    }
+
+    private void Edited()
+    {
+        _side = 0;
+        _session.Edit(new Draft(_left, _right, 0), typing: true);
+    }
+
+    private void Choose(int side)
+    {
+        _side = side;
+        _session.Edit(new Draft(_left, _right, side), typing: false);
+    }
+
+    /// <summary>On phones the list being edited is a flyout.</summary>
+    private string Editing(int side) => _editing == side ? "editing" : "";
+
+    private async Task DoneAsync()
+    {
+        _editing = 0;
+        try { await Js.InvokeVoidAsync("app.blur"); }
+        catch (JSException) { } // the keyboard stays open, nothing is lost
+    }
+
+    private bool Confirmed(int side) => !_unsent && _game?.Pick == side;
+
+    private string Highlight(int side) => _side != side ? "" : Confirmed(side) ? "on" : "on pending";
+
+    private string Label(int side, string name) =>
+        _side != side ? $"Pick list {name}" : Confirmed(side) ? $"Picked list {name}" : $"Picking list {name} …";
+
+    private static string Name(int side) => side == Left ? "A" : "B";
+
+    private static string Shown(string? list) => string.IsNullOrEmpty(list) ? "Nothing written down." : list;
+
+    private void OpenInvite() => (_inviting, _leaving) = (true, false);
+
+    private async Task CloseInviteAsync()
+    {
+        if (!_inviting || _leaving) return;
+        _leaving = true;
+        await Task.Delay(180); // the closing animation
+        _inviting = false;
+    }
+
+    public void Dispose() => _session.Dispose();
+}

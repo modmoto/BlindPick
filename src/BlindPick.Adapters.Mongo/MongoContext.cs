@@ -23,6 +23,28 @@ internal sealed class MongoContext
 
     public IMongoCollection<GameDoc> Games { get; }
 
-    public Task EnsureIndexesAsync() => Games.Indexes.CreateOneAsync(
-        new CreateIndexModel<GameDoc>(Builders<GameDoc>.IndexKeys.Ascending(d => d.CreatedAt)));
+    public async Task EnsureIndexesAsync()
+    {
+        var lifetime = TimeSpan.FromDays(30);
+        try
+        {
+            await Games.Indexes.CreateOneAsync(new CreateIndexModel<GameDoc>(
+                Builders<GameDoc>.IndexKeys.Ascending(d => d.CreatedAt),
+                new CreateIndexOptions { ExpireAfter = lifetime }));
+        }
+        catch (MongoCommandException e) when (e.Code == 85)
+        {
+            // Convert the original non-TTL index in place on existing installations.
+            await Games.Database.RunCommandAsync<BsonDocument>(new BsonDocument
+            {
+                { "collMod", Games.CollectionNamespace.CollectionName },
+                { "index", new BsonDocument
+                    {
+                        { "name", "CreatedAt_1" },
+                        { "expireAfterSeconds", (int)lifetime.TotalSeconds }
+                    }
+                }
+            });
+        }
+    }
 }

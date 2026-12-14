@@ -20,11 +20,28 @@ public sealed class JoinGame(IGameRepository games)
         GameUpdate.RunAsync(games, id, g => g.Join(token), token, ct);
 }
 
-public sealed class SaveLists(IGameRepository games)
+public sealed class StaleDraftException : Exception;
+public sealed class GameMissingException : Exception;
+
+public sealed class SubmitDraft(IGameRepository games)
 {
     public Task<PlayerView> ExecuteAsync(Guid id, string? token, string? listA, string? listB, Side? pick,
-        CancellationToken ct = default) =>
-        GameUpdate.RunAsync(games, id, g => g.Save(token, listA, listB, pick), token, ct);
+        long revision, CancellationToken ct = default) =>
+        GameUpdate.RunAsync(games, id, game =>
+        {
+            var current = game.ViewFor(token);
+            if (!current.IsPlayer) throw new DomainException("You are not a player of this game.");
+            var edited = current.ListA != (listA ?? "") || current.ListB != (listB ?? "");
+            // A retry can arrive after reveal. A fresh withdrawal must still fence off delayed picks.
+            var alreadyApplied = !edited && current.Pick == pick;
+            if (alreadyApplied && (current.Revision != revision || game.IsRevealed)) return false;
+            if (current.Revision != revision) throw new StaleDraftException();
+
+            if (edited) game.UpdateLists(token!, listA, listB);
+            if (pick is { } side) game.Choose(token!, side);
+            else if (!edited) game.WithdrawChoice(token!);
+            return true;
+        }, token, ct);
 }
 
 public sealed class GetGame(IGameRepository games)
@@ -33,32 +50,18 @@ public sealed class GetGame(IGameRepository games)
         (await games.FindAsync(id, ct))?.ViewFor(token);
 }
 
-/// <summary>Runs in the sync process: games older than a month are deleted.</summary>
-public sealed class CleanupGames(IGameRepository games, IClock clock)
-{
-    public static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
-
-    public Task<long> ExecuteAsync(CancellationToken ct = default) =>
-        games.DeleteCreatedBeforeAsync(clock.Now - MaxAge, ct);
-}
-
-public sealed class RequestCleanup(ISyncQueue queue)
-{
-    public void Execute() => queue.RequestCleanup();
-}
-
 internal static class GameUpdate
 {
     private const int Attempts = 5;
 
     /// <summary>Two players may write at the same moment: reload and try again when the game changed meanwhile.</summary>
-    public static async Task<PlayerView> RunAsync(IGameRepository games, Guid id, Action<Game> change, string? token,
+    public static async Task<PlayerView> RunAsync(IGameRepository games, Guid id, Func<Game, bool> change, string? token,
         CancellationToken ct)
     {
         for (var attempt = 1; ; attempt++)
         {
-            var game = await games.FindAsync(id, ct) ?? throw new DomainException("This game does not exist.");
-            change(game);
+            var game = await games.FindAsync(id, ct) ?? throw new GameMissingException();
+            if (!change(game)) return game.ViewFor(token);
             try
             {
                 await games.SaveAsync(game, ct);

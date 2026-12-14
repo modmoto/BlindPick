@@ -1,6 +1,4 @@
-using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
-using BlindPick.Adapters.Mongo.Jobs;
 using BlindPick.Application.Ports;
 
 namespace BlindPick.Adapters.Mongo;
@@ -12,15 +10,6 @@ public static class DependencyInjection
         services.AddSingleton(options);
         services.AddSingleton<MongoContext>();
         services.AddScoped<IGameRepository, GameRepository>();
-        return services;
-    }
-
-    /// <summary>The job storage shared by the API, which enqueues, and the sync process, which runs the jobs.</summary>
-    public static IServiceCollection AddMongoSyncQueue(this IServiceCollection services, MongoOptions options)
-    {
-        services.AddSingleton<JobStorage>(_ => MongoJobStorage.Create(options));
-        services.AddSingleton<IBackgroundJobClient>(sp => new BackgroundJobClient(sp.GetRequiredService<JobStorage>()));
-        services.AddSingleton<ISyncQueue, HangfireSyncQueue>();
         return services;
     }
 

@@ -18,10 +18,9 @@ Design, decisions and open points: [docs/design.md](docs/design.md). Running and
 
 - `Domain`: business rules, no dependencies. Also runs in the browser.
 - `Application`: use cases and ports (`Ports/`), depends on `Domain`.
-- `Adapters.*`: implement or drive the ports. `Rest` serves the API and hosts the Blazor WebAssembly app, `Sync` runs
-  the Hangfire jobs, `Mongo` stores data and jobs. Each external system gets its own adapter project.
+- `Adapters.*`: implement or drive the ports. `Rest` serves the API and hosts the Blazor WebAssembly app, `Mongo` stores games with a TTL index. Each external system gets its own adapter project.
 - `Web`: Blazor WebAssembly PWA, depends on `Contracts` and `Domain` only.
-- No sign-in anywhere: the site is fully anonymous. The Hangfire dashboard only runs in the sync process (local access).
+- No sign-in anywhere: the site is fully anonymous.
 - `Contracts`: DTOs shared by API and app.
 
 ## Configuration and secrets
@@ -37,6 +36,5 @@ Design, decisions and open points: [docs/design.md](docs/design.md). Running and
 - `wwwroot/index.html` loads `_framework/blazor.webassembly.js` without a fingerprint placeholder – otherwise the
   published PWA hangs on "Loading".
 - The service worker only works in the publish build.
-- Hangfire.Mongo needs `CheckQueuedJobsStrategy.TailNotificationsCollection` (standalone mongod without a replica set).
 - A new project must be added to the `Dockerfile` (`COPY` of its csproj) and to the solution file.
 - UI checks without touching local data: run with `Mongo__Database=blindpick_uitest`.
