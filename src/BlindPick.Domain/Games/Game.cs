@@ -14,7 +14,7 @@ public sealed class Player(string token, string? chosenList)
     public string? ChosenList { get; internal set; } = chosenList;
 }
 
-/// <summary>Two players, each locks in one list blindly; both lists are revealed once both have chosen.</summary>
+/// <summary>Two players each pick one list blindly and may switch until both have picked; then both picks are revealed.</summary>
 public sealed class Game
 {
     public const int MaxPlayers = 2;
@@ -50,11 +50,20 @@ public sealed class Game
     {
         RequireToken(token);
         var player = Find(token!) ?? throw new DomainException("You are not a player of this game.");
-        if (player.ChosenList is not null) throw new DomainException("You have already chosen a list.");
+        RequireNotLocked(player);
         var trimmed = list?.Trim() ?? "";
         if (trimmed.Length == 0) throw new DomainException("Please write a list first.");
         if (trimmed.Length > MaxListLength) throw new DomainException($"A list has at most {MaxListLength} characters.");
         player.ChosenList = trimmed;
+    }
+
+    /// <summary>Takes the pick back, e.g. because the list was edited.</summary>
+    public void Withdraw(string? token)
+    {
+        RequireToken(token);
+        var player = Find(token!) ?? throw new DomainException("You are not a player of this game.");
+        RequireNotLocked(player);
+        player.ChosenList = null;
     }
 
     public PlayerView ViewFor(string? token)
@@ -71,6 +80,12 @@ public sealed class Game
     private Player? Find(string token) =>
         _players.FirstOrDefault(p => CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(p.Token), Encoding.UTF8.GetBytes(token)));
+
+    private void RequireNotLocked(Player player)
+    {
+        if (player.ChosenList is not null && _players.Count == MaxPlayers && _players.All(p => p.ChosenList is not null))
+            throw new DomainException("Both players have chosen, the picks are locked.");
+    }
 
     private static void RequireToken(string? token)
     {

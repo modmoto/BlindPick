@@ -21,6 +21,8 @@ public sealed class Api(HttpClient http)
     public Task<GameResult> ChooseAsync(Guid id, string token, string list) =>
         SendAsync(HttpMethod.Post, $"api/games/{id}/choose", token, JsonContent.Create(new ChooseListDto(list)));
 
+    public Task<GameResult> WithdrawAsync(Guid id, string token) => SendAsync(HttpMethod.Post, $"api/games/{id}/withdraw", token);
+
     private async Task<GameResult> SendAsync(HttpMethod method, string url, string token, HttpContent? content = null)
     {
         using var request = new HttpRequestMessage(method, url) { Content = content };

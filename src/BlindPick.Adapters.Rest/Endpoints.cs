@@ -22,6 +22,10 @@ internal static class Endpoints
         api.MapPost("/games/{id:guid}/choose", async (Guid id, ChooseListDto body, HttpRequest request, ChooseList choose,
                 CancellationToken ct) =>
             ToDto(await choose.ExecuteAsync(id, Token(request), body.List, ct)));
+
+        api.MapPost("/games/{id:guid}/withdraw", async (Guid id, HttpRequest request, WithdrawPick withdraw,
+                CancellationToken ct) =>
+            ToDto(await withdraw.ExecuteAsync(id, Token(request), ct)));
     }
 
     private static string? Token(HttpRequest request) => request.Headers["X-Player-Token"].FirstOrDefault();

@@ -135,3 +135,13 @@ input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 1px
 }
 #blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: .75rem; }
 #blazor-error-ui a { color: var(--accent); }
+
+.toggle { display: flex; margin: .25rem 0 .75rem; border: 1px solid var(--accent); background: rgba(2, 8, 16, .85); }
+.toggle button {
+    flex: 1; min-height: 3.2rem; border: none; background: transparent; color: var(--accent); cursor: pointer;
+    font-weight: 700; letter-spacing: .16em; text-transform: uppercase; font-size: .8rem; transition: background .15s, box-shadow .15s, color .15s;
+}
+.toggle button + button { border-left: 1px solid var(--accent); }
+.toggle button:hover { background: rgba(56, 232, 255, .12); }
+.toggle button.on { background: linear-gradient(135deg, var(--accent), #7fb4ff); color: #02121a; box-shadow: 0 0 18px rgba(56, 232, 255, .5); }
+.toggle button:disabled { opacity: .6; cursor: default; }

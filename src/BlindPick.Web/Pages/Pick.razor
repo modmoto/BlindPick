@@ -59,30 +59,27 @@ else
             </section>
         </div>
     }
-    else if (_game.HasChosen)
-    {
-        <section class="panel you">
-            <p class="label">Your locked pick</p>
-            <pre class="list-text">@_game.MyList</pre>
-        </section>
-    }
     else
     {
         <div class="lists">
             <section class="panel">
                 <p class="label">Left list</p>
-                <textarea @bind="_left" @bind:after="SaveDraftAsync" maxlength="@Game.MaxListLength" rows="10"
+                <textarea @bind="_left" @bind:after="EditedAsync" maxlength="@Game.MaxListLength" rows="10"
                           aria-label="Left list"></textarea>
-                <button type="button" class="btn" disabled="@_busy" @onclick="@(() => ChooseAsync(_left))">Choose left list</button>
             </section>
             <section class="panel">
                 <p class="label">Right list</p>
-                <textarea @bind="_right" @bind:after="SaveDraftAsync" maxlength="@Game.MaxListLength" rows="10"
+                <textarea @bind="_right" @bind:after="EditedAsync" maxlength="@Game.MaxListLength" rows="10"
                           aria-label="Right list"></textarea>
-                <button type="button" class="btn" disabled="@_busy" @onclick="@(() => ChooseAsync(_right))">Choose right list</button>
             </section>
         </div>
-        <p class="muted center-text">Your choice is final.</p>
+        <div class="toggle" role="group" aria-label="Your pick">
+            <button type="button" class="@(Selected(Left))" aria-pressed="@(_side == Left ? "true" : "false")" disabled="@_busy"
+                    @onclick="@(() => ChooseAsync(Left))">Left list</button>
+            <button type="button" class="@(Selected(Right))" aria-pressed="@(_side == Right ? "true" : "false")" disabled="@_busy"
+                    @onclick="@(() => ChooseAsync(Right))">Right list</button>
+        </div>
+        <p class="muted center-text">Pick a list. Editing a list resets your pick. You can switch until your opponent has picked too.</p>
     }
 
     @if (_message is not null)
@@ -101,6 +98,10 @@ else
     private string _right = "";
     private bool _busy;
     private bool _copied;
+    private int _side;
+
+    private const int Left = 1;
+    private const int Right = 2;
 
     [Parameter] public Guid Id { get; set; }
 
@@ -114,12 +115,15 @@ else
         }
         _left = await Preferences.GetStringAsync($"left.{Id}") ?? "";
         _right = await Preferences.GetStringAsync($"right.{Id}") ?? "";
+        _side = int.TryParse(await Preferences.GetStringAsync($"side.{Id}"), out var side) ? side : 0;
 
         try
         {
             var result = await Api.JoinAsync(Id, _token);
             _game = result.Game;
             _error = result.Error;
+            if (_game is { HasChosen: false }) _side = 0;
+            else if (_game?.MyList is { } mine && _side == 0) _side = mine == _left.Trim() ? Left : mine == _right.Trim() ? Right : 0;
         }
         catch (HttpRequestException) { _error = "No connection to the server â€“ please try again later."; }
         if (_game is not null) _ = PollAsync(_cts.Token);
@@ -145,23 +149,42 @@ else
         catch (OperationCanceledException) { }
     }
 
-    private async Task SaveDraftAsync()
+    private string Selected(int side) => _side == side ? "on" : "";
+
+    private async Task EditedAsync()
     {
         await Preferences.SetStringAsync($"left.{Id}", _left);
         await Preferences.SetStringAsync($"right.{Id}", _right);
+        if (_side == 0 || _game?.OpponentList is not null) return;
+        _message = null;
+        try
+        {
+            var result = await Api.WithdrawAsync(Id, _token);
+            _game = result.Game ?? _game;
+            _message = result.Error;
+            if (result.Error is null) await SetSideAsync(0);
+        }
+        catch (HttpRequestException) { _message = "No connection to the server – please try again."; }
     }
 
-    private async Task ChooseAsync(string list)
+    private async Task SetSideAsync(int side)
+    {
+        _side = side;
+        await Preferences.SetStringAsync($"side.{Id}", side.ToString());
+    }
+
+    private async Task ChooseAsync(int side)
     {
         _busy = true;
         _message = null;
         try
         {
-            var result = await Api.ChooseAsync(Id, _token, list);
+            var result = await Api.ChooseAsync(Id, _token, side == Left ? _left : _right);
             _game = result.Game ?? _game;
             _message = result.Error;
+            if (result.Error is null) await SetSideAsync(side);
         }
-        catch (HttpRequestException) { _message = "No connection to the server â€“ please try again."; }
+        catch (HttpRequestException) { _message = "No connection to the server – please try again."; }
         finally { _busy = false; }
     }
 

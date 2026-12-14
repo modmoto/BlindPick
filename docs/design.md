@@ -16,7 +16,7 @@ Hexagonal (ports & adapters). UI is replaceable, the API is the only interface.
 | 2 | MongoDB for data and Hangfire jobs | One database to run and back up |
 | 3 | Separate sync process, same container | Slow or failing syncs do not affect the API |
 | 4 | A game is a link; players are anonymous and recognised by a random key kept in the browser's local storage (header `X-Player-Token`) | No sign-up; reopening the tab resumes the seat, the first two keys claim the two seats |
-| 5 | Only the chosen list is sent to the server, the other list stays in the browser | The unchosen list can never leak |
+| 5 | Only the picked list is sent to the server, the other list stays in the browser; a pick can be switched until both have picked, editing a list withdraws the pick | The unpicked list can never leak; switching gives room to think while the opponent is still choosing |
 | 6 | The app polls the game every 2 seconds | Simple, no push channel needed |
 | 7 | Concurrent writes use a version number on the game document | Two players joining or choosing at once must not overwrite each other |
 | 8 | Daily Hangfire job deletes games older than 30 days | Links are throwaway |

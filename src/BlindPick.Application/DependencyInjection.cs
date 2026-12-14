@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddScoped<CreateGame>();
         services.AddScoped<JoinGame>();
         services.AddScoped<ChooseList>();
+        services.AddScoped<WithdrawPick>();
         services.AddScoped<GetGame>();
         return services;
     }

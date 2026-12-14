@@ -60,11 +60,48 @@ public class GameTests
     }
 
     [Fact]
-    public void Choice_is_final()
+    public void Choice_can_be_switched_until_the_opponent_chose()
+    {
+        var game = NewGame();
+        game.Join(A);
+        game.Join(B);
+        game.Choose(A, "one");
+        game.Choose(A, "two");
+
+        Assert.Equal("two", game.ViewFor(A).MyList);
+    }
+
+    [Fact]
+    public void Withdrawn_pick_is_gone()
     {
         var game = NewGame();
         game.Join(A);
         game.Choose(A, "one");
+        game.Withdraw(A);
+
+        Assert.False(game.ViewFor(A).HasChosen);
+    }
+
+    [Fact]
+    public void Pick_cannot_be_withdrawn_once_both_chose()
+    {
+        var game = NewGame();
+        game.Join(A);
+        game.Join(B);
+        game.Choose(A, "one");
+        game.Choose(B, "other");
+
+        Assert.Throws<DomainException>(() => game.Withdraw(A));
+    }
+
+    [Fact]
+    public void Choice_is_locked_once_both_chose()
+    {
+        var game = NewGame();
+        game.Join(A);
+        game.Join(B);
+        game.Choose(A, "one");
+        game.Choose(B, "other");
 
         Assert.Throws<DomainException>(() => game.Choose(A, "two"));
     }

@@ -26,6 +26,12 @@ public sealed class ChooseList(IGameRepository games)
         GameUpdate.RunAsync(games, id, g => g.Choose(token, list), token, ct);
 }
 
+public sealed class WithdrawPick(IGameRepository games)
+{
+    public Task<PlayerView> ExecuteAsync(Guid id, string? token, CancellationToken ct = default) =>
+        GameUpdate.RunAsync(games, id, g => g.Withdraw(token), token, ct);
+}
+
 public sealed class GetGame(IGameRepository games)
 {
     public async Task<PlayerView?> ExecuteAsync(Guid id, string? token, CancellationToken ct = default) =>
