@@ -75,9 +75,9 @@ else
         </div>
         <div class="toggle" role="group" aria-label="Your pick">
             <button type="button" class="@(Selected(Left))" aria-pressed="@(_side == Left ? "true" : "false")" disabled="@_busy"
-                    @onclick="@(() => ChooseAsync(Left))">List A</button>
+                    @onclick="@(() => ChooseAsync(Left))">Pick list A</button>
             <button type="button" class="@(Selected(Right))" aria-pressed="@(_side == Right ? "true" : "false")" disabled="@_busy"
-                    @onclick="@(() => ChooseAsync(Right))">List B</button>
+                    @onclick="@(() => ChooseAsync(Right))">Pick list B</button>
         </div>
         <p class="muted center-text">Pick a list. Editing a list resets your pick. You can switch until your opponent has picked too.</p>
     }
