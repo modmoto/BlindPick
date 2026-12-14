@@ -1,9 +1,40 @@
-# BlindPick
+<h1 align="center">BlindPick</h1>
 
-Two players each write two lists, lock in one blindly, and both chosen lists are revealed once both have chosen.
-Open a game, send the link to the opponent; the first person who opens it takes the second seat.
+<p align="center"><b>Two lists. One pick. No peeking.</b><br>
+A tiny anonymous web app for a StarCraft-style blind pick: both players write two lists, each picks one in secret,
+and the picks are revealed only when both have chosen.</p>
 
-Design: [docs/design.md](docs/design.md).
+<p align="center"><img src="docs/screenshots/home.png" alt="Start page" width="720"></p>
+
+## How it works
+
+1. **Start a blind pick.** One click creates a game and a unique link. No sign-up, no account.
+2. **Send the link.** The first person who opens it takes the second seat, anyone after that sees that the game is full.
+   Your browser remembers your seat, so closing the tab by accident is fine: just open the link again.
+3. **Write two lists** (A and B) and **pick one**. You can switch the pick or edit the lists as often as you like, as
+   long as your opponent has not picked as well. Editing a list takes your pick back.
+4. **Reveal.** As soon as both players have picked, the picked lists are shown to both. Picks are then locked.
+
+| Invite your opponent | Write lists, pick one | Reveal |
+|---|---|---|
+| <img src="docs/screenshots/invite.png" alt="Invite link and two lists"> | <img src="docs/screenshots/pick.png" alt="Pick list B"> | <img src="docs/screenshots/reveal.png" alt="Both picks revealed"> |
+
+<p align="center"><img src="docs/screenshots/reveal-mobile.png" alt="Reveal on a phone" width="320"><br>
+<sub>Mobile first: it works the same on a phone.</sub></p>
+
+## Good to know
+
+- **Blind for real.** Only the list you pick is sent to the server, the other one never leaves your browser. The
+  opponent's pick is not sent to you before both have picked.
+- **Fully anonymous.** No login, no cookies, no tracking. A random key in the browser's local storage proves your seat
+  (not shared between devices).
+- **Throwaway.** A daily Hangfire job deletes games older than 30 days.
+- **PWA.** Installable and works offline for the app shell; playing needs a connection.
+
+## Under the hood
+
+.NET 11, ASP.NET API hosting a Blazor WebAssembly PWA, MongoDB, and a separate Hangfire process for the cleanup.
+Hexagonal architecture (`Domain`, `Application`, `Adapters.*`, `Web`), see [docs/design.md](docs/design.md).
 
 ## Run locally
 
