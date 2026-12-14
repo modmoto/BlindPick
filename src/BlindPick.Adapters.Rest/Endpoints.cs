@@ -16,8 +16,10 @@ internal static class Endpoints
         api.MapPost("/games/{id:guid}/join", async (Guid id, HttpRequest request, JoinGame join, CancellationToken ct) =>
             ToDto(await join.ExecuteAsync(id, Token(request), ct)));
 
-        api.MapGet("/games/{id:guid}", async (Guid id, HttpRequest request, GetGame get, CancellationToken ct) =>
-            await get.ExecuteAsync(id, Token(request), ct) is { } view ? Results.Ok(ToDto(view)) : Results.NotFound());
+        api.MapGet("/games/{id:guid}", async (Guid id, HttpContext http, GetGame get, CancellationToken ct) =>
+            await get.ExecuteAsync(id, Token(http.Request), ct) is { } view
+                ? Unchanged.OrOk(http, ToDto(view))
+                : Results.NotFound());
 
         api.MapPut("/games/{id:guid}/lists", async (Guid id, SaveListsDto body, HttpRequest request, SaveLists save,
                 CancellationToken ct) =>

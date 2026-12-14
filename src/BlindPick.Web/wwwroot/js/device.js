@@ -4,4 +4,6 @@ window.app = window.app || {};
 window.app.selectInput = () => document.activeElement?.select?.();
 
 // a phone or tablet: the main pointer is a finger
+window.app.isHidden = () => document.hidden;
+
 window.app.isTouch = () => matchMedia('(pointer: coarse)').matches;
