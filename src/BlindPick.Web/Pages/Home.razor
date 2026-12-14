@@ -8,7 +8,7 @@
     <div class="emblem" aria-hidden="true"><span></span></div>
     <p class="tagline">Two lists. One pick. No peeking.</p>
     <p class="muted">Both players lock in a list blindly. Only when both have chosen, the picks are revealed.</p>
-    <button type="button" class="btn big" disabled="@_busy" @onclick="CreateAsync">Create list pick</button>
+    <button type="button" class="btn big" disabled="@_busy" @onclick="CreateAsync">Start a blind pick</button>
     @if (_message is not null)
     {
         <p class="error" role="status">@_message</p>
