@@ -1,0 +1,173 @@
+@page "/pick/{Id:guid}"
+@using Microsoft.JSInterop
+@using System.Security.Cryptography
+@implements IDisposable
+@inject Api Api
+@inject Preferences Preferences
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+<PageTitle>BlindPick</PageTitle>
+
+<h1>List pick</h1>
+
+@if (_error is not null)
+{
+    <p class="error" role="alert">@_error</p>
+}
+else if (_game is null)
+{
+    <p class="muted">Loading …</p>
+}
+else
+{
+    @if (!_game.OpponentJoined)
+    {
+        <p>Send this link to your opponent. The first person who opens it takes the second seat.</p>
+        <div class="row">
+            <input readonly value="@Nav.Uri" aria-label="Link" @onfocus="SelectAsync" />
+            <button type="button" class="secondary" @onclick="CopyAsync">@(_copied ? "Copied" : "Copy")</button>
+        </div>
+        <p class="muted">Waiting for your opponent …</p>
+    }
+    else
+    {
+        <p class="muted">Your opponent is connected.</p>
+    }
+
+    @if (_game.OpponentList is not null)
+    {
+        <div class="lists">
+            <section>
+                <h2>Your list</h2>
+                <pre class="list-text">@_game.MyList</pre>
+            </section>
+            <section>
+                <h2>Opponent's list</h2>
+                <pre class="list-text">@_game.OpponentList</pre>
+            </section>
+        </div>
+    }
+    else if (_game.HasChosen)
+    {
+        <h2>Your list</h2>
+        <pre class="list-text">@_game.MyList</pre>
+        <p class="muted">@(_game.OpponentHasChosen ? "Revealing …" : "Waiting for your opponent to choose …")</p>
+    }
+    else
+    {
+        <div class="lists">
+            <section>
+                <h2>Left list</h2>
+                <textarea @bind="_left" @bind:after="SaveDraftAsync" maxlength="@Game.MaxListLength" rows="10"
+                          aria-label="Left list"></textarea>
+                <button type="button" disabled="@_busy" @onclick="@(() => ChooseAsync(_left))">Choose left list</button>
+            </section>
+            <section>
+                <h2>Right list</h2>
+                <textarea @bind="_right" @bind:after="SaveDraftAsync" maxlength="@Game.MaxListLength" rows="10"
+                          aria-label="Right list"></textarea>
+                <button type="button" disabled="@_busy" @onclick="@(() => ChooseAsync(_right))">Choose right list</button>
+            </section>
+        </div>
+        <p class="muted">Your choice is final.</p>
+    }
+
+    @if (_message is not null)
+    {
+        <p class="error" role="status">@_message</p>
+    }
+}
+
+@code {
+    private CancellationTokenSource _cts = new();
+    private string _token = "";
+    private GameDto? _game;
+    private string? _error;
+    private string? _message;
+    private string _left = "";
+    private string _right = "";
+    private bool _busy;
+    private bool _copied;
+
+    [Parameter] public Guid Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _token = await Preferences.GetStringAsync($"token.{Id}") ?? "";
+        if (_token.Length == 0)
+        {
+            _token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+            await Preferences.SetStringAsync($"token.{Id}", _token);
+        }
+        _left = await Preferences.GetStringAsync($"left.{Id}") ?? "";
+        _right = await Preferences.GetStringAsync($"right.{Id}") ?? "";
+
+        try
+        {
+            var result = await Api.JoinAsync(Id, _token);
+            _game = result.Game;
+            _error = result.Error;
+        }
+        catch (HttpRequestException) { _error = "No connection to the server – please try again later."; }
+        if (_game is not null) _ = PollAsync(_cts.Token);
+    }
+
+    private async Task PollAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                try
+                {
+                    var result = await Api.GetGameAsync(Id, _token);
+                    if (result.Game is not null) _game = result.Game;
+                    if (_game?.OpponentList is not null) return;
+                    StateHasChanged();
+                }
+                catch (HttpRequestException) { /* offline: try again with the next tick */ }
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task SaveDraftAsync()
+    {
+        await Preferences.SetStringAsync($"left.{Id}", _left);
+        await Preferences.SetStringAsync($"right.{Id}", _right);
+    }
+
+    private async Task ChooseAsync(string list)
+    {
+        _busy = true;
+        _message = null;
+        try
+        {
+            var result = await Api.ChooseAsync(Id, _token, list);
+            _game = result.Game ?? _game;
+            _message = result.Error;
+        }
+        catch (HttpRequestException) { _message = "No connection to the server – please try again."; }
+        finally { _busy = false; }
+    }
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", Nav.Uri);
+            _copied = true;
+        }
+        catch (JSException) { _copied = false; }
+    }
+
+    private async Task SelectAsync()
+    {
+        try { await Js.InvokeVoidAsync("app.selectInput"); }
+        catch (JSException) { }
+    }
+
+    public void Dispose() => _cts.Cancel();
+}

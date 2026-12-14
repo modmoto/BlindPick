@@ -1,0 +1,27 @@
+# BlindPick – Design
+
+## Purpose
+
+Two players each write two lists, lock in one blindly, and both chosen lists are revealed once both have chosen.
+
+## Architecture
+
+Hexagonal (ports & adapters). UI is replaceable, the API is the only interface.
+
+## Decisions
+
+| # | Decision | Why |
+|---|----------|-----|
+| 1 | Blazor WebAssembly PWA, hosted by the REST project | One origin, one deployment, works offline |
+| 2 | MongoDB for data and Hangfire jobs | One database to run and back up |
+| 3 | Separate sync process, same container | Slow or failing syncs do not affect the API |
+| 4 | A game is a link; players are anonymous and recognised by a random key kept in the browser's local storage (header `X-Player-Token`) | No sign-up; reopening the tab resumes the seat, the first two keys claim the two seats |
+| 5 | Only the chosen list is sent to the server, the other list stays in the browser | The unchosen list can never leak |
+| 6 | The app polls the game every 2 seconds | Simple, no push channel needed |
+| 7 | Concurrent writes use a version number on the game document | Two players joining or choosing at once must not overwrite each other |
+| 8 | Daily Hangfire job deletes games older than 30 days | Links are throwaway |
+| 9 | Sign-in with the shared identity provider, role `admin-blindpick` | One account for all apps, no passwords stored here |
+
+## Open points
+
+- Replace the placeholder icons (`wwwroot/icon-*.png`, `favicon.svg`).

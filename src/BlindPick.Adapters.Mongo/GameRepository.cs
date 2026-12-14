@@ -1,0 +1,50 @@
+using MongoDB.Driver;
+using BlindPick.Application.Ports;
+using BlindPick.Domain.Games;
+
+namespace BlindPick.Adapters.Mongo;
+
+internal sealed class PlayerDoc
+{
+    public string Token { get; set; } = "";
+    public string? ChosenList { get; set; }
+}
+
+internal sealed class GameDoc
+{
+    public Guid Id { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public int Version { get; set; }
+    public List<PlayerDoc> Players { get; set; } = [];
+}
+
+internal sealed class GameRepository(MongoContext context) : IGameRepository
+{
+    public Task AddAsync(Game game, CancellationToken ct = default) =>
+        context.Games.InsertOneAsync(ToDoc(game, game.Version), cancellationToken: ct);
+
+    public async Task<Game?> FindAsync(Guid id, CancellationToken ct = default)
+    {
+        var doc = await context.Games.Find(d => d.Id == id).FirstOrDefaultAsync(ct);
+        return doc is null ? null : Game.Restore(doc.Id, new DateTimeOffset(doc.CreatedAt, TimeSpan.Zero), doc.Version,
+            doc.Players.Select(p => new Player(p.Token, p.ChosenList)));
+    }
+
+    public async Task SaveAsync(Game game, CancellationToken ct = default)
+    {
+        var result = await context.Games.ReplaceOneAsync(d => d.Id == game.Id && d.Version == game.Version,
+            ToDoc(game, game.Version + 1), cancellationToken: ct);
+        if (result.MatchedCount == 0) throw new ConcurrentUpdateException();
+    }
+
+    public async Task<long> DeleteCreatedBeforeAsync(DateTimeOffset cutoff, CancellationToken ct = default) =>
+        (await context.Games.DeleteManyAsync(d => d.CreatedAt < cutoff.UtcDateTime, ct)).DeletedCount;
+
+    private static GameDoc ToDoc(Game game, int version) => new()
+    {
+        Id = game.Id,
+        CreatedAt = game.CreatedAt.UtcDateTime,
+        Version = version,
+        Players = [.. game.Players.Select(p => new PlayerDoc { Token = p.Token, ChosenList = p.ChosenList })],
+    };
+}

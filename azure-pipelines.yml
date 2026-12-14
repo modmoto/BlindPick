@@ -1,0 +1,22 @@
+name: $(Build.BuildID)
+
+stages:
+  - template: build/build-stage.yml
+
+  - template: deploy/deploy-stage.yml
+    parameters:
+      name: Test
+      environment: blindpick-test
+      envFile: test.env
+      groups:
+        - blindpick-test
+      condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+
+  - template: deploy/deploy-stage.yml
+    parameters:
+      name: Prod
+      environment: blindpick-prod
+      envFile: prod.env
+      groups:
+        - blindpick-prod
+      condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))

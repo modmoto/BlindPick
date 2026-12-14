@@ -1,0 +1,79 @@
+using System.Security.Cryptography;
+using System.Text;
+using BlindPick.Domain.Common;
+
+namespace BlindPick.Domain.Games;
+
+/// <summary>What one participant may see of a game. The opponent's list stays null until both have chosen.</summary>
+public sealed record PlayerView(bool IsPlayer, bool OpponentJoined, bool HasChosen, bool OpponentHasChosen,
+    string? MyList, string? OpponentList);
+
+public sealed class Player(string token, string? chosenList)
+{
+    public string Token { get; } = token;
+    public string? ChosenList { get; internal set; } = chosenList;
+}
+
+/// <summary>Two players, each locks in one list blindly; both lists are revealed once both have chosen.</summary>
+public sealed class Game
+{
+    public const int MaxPlayers = 2;
+    public const int MaxListLength = 2000;
+    public const int MinTokenLength = 16;
+
+    private readonly List<Player> _players;
+
+    private Game(Guid id, DateTimeOffset createdAt, int version, List<Player> players) =>
+        (Id, CreatedAt, Version, _players) = (id, createdAt, version, players);
+
+    public Guid Id { get; }
+    public DateTimeOffset CreatedAt { get; }
+    public int Version { get; }
+    public IReadOnlyList<Player> Players => _players;
+
+    public static Game Create(DateTimeOffset now) => new(Guid.NewGuid(), now, 0, []);
+
+    /// <summary>For the persistence adapter.</summary>
+    public static Game Restore(Guid id, DateTimeOffset createdAt, int version, IEnumerable<Player> players) =>
+        new(id, createdAt, version, [.. players]);
+
+    /// <summary>Claims a free seat, or recognises a player who already has one.</summary>
+    public void Join(string? token)
+    {
+        RequireToken(token);
+        if (Find(token!) is not null) return;
+        if (_players.Count >= MaxPlayers) throw new DomainException("This game already has two players.");
+        _players.Add(new Player(token!, null));
+    }
+
+    public void Choose(string? token, string? list)
+    {
+        RequireToken(token);
+        var player = Find(token!) ?? throw new DomainException("You are not a player of this game.");
+        if (player.ChosenList is not null) throw new DomainException("You have already chosen a list.");
+        var trimmed = list?.Trim() ?? "";
+        if (trimmed.Length == 0) throw new DomainException("Please write a list first.");
+        if (trimmed.Length > MaxListLength) throw new DomainException($"A list has at most {MaxListLength} characters.");
+        player.ChosenList = trimmed;
+    }
+
+    public PlayerView ViewFor(string? token)
+    {
+        var me = string.IsNullOrEmpty(token) ? null : Find(token);
+        if (me is null) return new PlayerView(false, _players.Count > 0, false, false, null, null);
+
+        var other = _players.FirstOrDefault(p => p != me);
+        var revealed = me.ChosenList is not null && other?.ChosenList is not null;
+        return new PlayerView(true, other is not null, me.ChosenList is not null, other?.ChosenList is not null,
+            me.ChosenList, revealed ? other!.ChosenList : null);
+    }
+
+    private Player? Find(string token) =>
+        _players.FirstOrDefault(p => CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(p.Token), Encoding.UTF8.GetBytes(token)));
+
+    private static void RequireToken(string? token)
+    {
+        if (token is null || token.Length < MinTokenLength) throw new DomainException("Your browser sent no valid player key.");
+    }
+}

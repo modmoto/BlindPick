@@ -1,0 +1,29 @@
+@page "/"
+@inject Api Api
+@inject NavigationManager Nav
+
+<PageTitle>BlindPick</PageTitle>
+
+<h1>Pick a list, blind</h1>
+<p class="muted">Both players write two lists and lock in one. Only when both have chosen, the chosen lists are revealed.</p>
+
+<button type="button" disabled="@_busy" @onclick="CreateAsync">Create list pick</button>
+
+@if (_message is not null)
+{
+    <p class="error" role="status">@_message</p>
+}
+
+@code {
+    private bool _busy;
+    private string? _message;
+
+    private async Task CreateAsync()
+    {
+        _busy = true;
+        _message = null;
+        try { Nav.NavigateTo($"pick/{await Api.CreateGameAsync()}"); }
+        catch (HttpRequestException) { _message = "No connection to the server – please try again later."; }
+        finally { _busy = false; }
+    }
+}

@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "blindpick",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/BlindPick.Adapters.Rest", "--launch-profile", "http"],
+      "port": 5180
+    },
+    {
+      "name": "blindpick-sync",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/BlindPick.Adapters.Sync", "--launch-profile", "http"],
+      "port": 5181
+    }
+  ]
+}
