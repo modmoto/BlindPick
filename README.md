@@ -12,7 +12,7 @@ and the picks are revealed only when both have chosen.</p>
 2. **Invite your opponent.** Tap *Invite* and let them scan the QR code, or switch to the link and copy it (on a computer the link is shown first). The overlay closes by itself as soon as they are there. The first person who opens it takes the second seat, anyone after that sees that the game is full.
    Your browser remembers your seat, so closing the tab by accident is fine: just open the link again.
 3. **Write two lists** (A and B) and **pick one**. You can switch the pick or edit the lists as often as you like, as
-   long as your opponent has not picked as well. Editing a list takes your pick back.
+   long as your opponent has not picked as well. Editing a list takes your pick back. On a phone, tap a list to open and edit it.
 4. **Reveal.** As soon as both players have picked, the picked lists are shown to both. Picks are then locked.
 
 | Invite your opponent | Write lists, pick one | Reveal |
