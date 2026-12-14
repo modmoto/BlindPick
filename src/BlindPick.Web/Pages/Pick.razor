@@ -63,21 +63,21 @@ else
     {
         <div class="lists">
             <section class="panel">
-                <p class="label">Left list</p>
+                <p class="label">List A</p>
                 <textarea @bind="_left" @bind:after="EditedAsync" maxlength="@Game.MaxListLength" rows="10"
-                          aria-label="Left list"></textarea>
+                          aria-label="List A"></textarea>
             </section>
             <section class="panel">
-                <p class="label">Right list</p>
+                <p class="label">List B</p>
                 <textarea @bind="_right" @bind:after="EditedAsync" maxlength="@Game.MaxListLength" rows="10"
-                          aria-label="Right list"></textarea>
+                          aria-label="List B"></textarea>
             </section>
         </div>
         <div class="toggle" role="group" aria-label="Your pick">
             <button type="button" class="@(Selected(Left))" aria-pressed="@(_side == Left ? "true" : "false")" disabled="@_busy"
-                    @onclick="@(() => ChooseAsync(Left))">Left list</button>
+                    @onclick="@(() => ChooseAsync(Left))">List A</button>
             <button type="button" class="@(Selected(Right))" aria-pressed="@(_side == Right ? "true" : "false")" disabled="@_busy"
-                    @onclick="@(() => ChooseAsync(Right))">Right list</button>
+                    @onclick="@(() => ChooseAsync(Right))">List B</button>
         </div>
         <p class="muted center-text">Pick a list. Editing a list resets your pick. You can switch until your opponent has picked too.</p>
     }
