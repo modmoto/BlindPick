@@ -1,11 +1,11 @@
 @page "/pick/{Id:guid}"
-@using Microsoft.JSInterop
 @using System.Security.Cryptography
+@using System.Text.Json
+@using Microsoft.JSInterop
 @implements IDisposable
 @inject Api Api
 @inject Preferences Preferences
 @inject NavigationManager Nav
-@inject IJSRuntime Js
 
 <PageTitle>BlindPick</PageTitle>
 
@@ -15,11 +15,25 @@
 }
 else if (_game is null)
 {
-    <p class="muted center-text">Establishing link …</p>
+    <p class="muted center-text" role="status">@(_offline ? "No connection, trying again …" : "Establishing link …")</p>
 }
 else
 {
+    @if (_game.OpponentList is null)
+    {
+        <div class="toggle" role="group" aria-label="Your pick">
+            <button type="button" class="@Highlight(Left)" aria-pressed="@(_side == Left ? "true" : "false")"
+                    @onclick="@(() => ChooseAsync(Left))">@Label(Left, "A")</button>
+            <button type="button" class="@Highlight(Right)" aria-pressed="@(_side == Right ? "true" : "false")"
+                    @onclick="@(() => ChooseAsync(Right))">@Label(Right, "B")</button>
+        </div>
+    }
+
     <div class="status">
+        @if (_offline)
+        {
+            <span class="chip bad" role="alert"><i></i>@(_unsent ? "Offline, not sent yet" : "Offline")</span>
+        }
         @if (_game.OpponentJoined)
         {
             <span class="chip ok"><i></i>Opponent connected</span>
@@ -37,6 +51,11 @@ else
             <button type="button" class="btn invite" @onclick="OpenInvite">Invite</button>
         }
     </div>
+
+    @if (_message is not null)
+    {
+        <p class="error center-text" role="status">@_message</p>
+    }
 
     @if (_game.OpponentList is not null)
     {
@@ -56,27 +75,16 @@ else
         <div class="lists">
             <section class="panel">
                 <p class="label">List A</p>
-                <textarea @bind="_left" @bind:event="oninput" @bind:after="EditedAsync" maxlength="@Game.MaxListLength" rows="10"
-                          aria-label="List A"></textarea>
+                <textarea @bind="_left" @bind:event="oninput" @bind:after="EditedAsync" maxlength="@Game.MaxListLength"
+                          rows="10" aria-label="List A"></textarea>
             </section>
             <section class="panel">
                 <p class="label">List B</p>
-                <textarea @bind="_right" @bind:event="oninput" @bind:after="EditedAsync" maxlength="@Game.MaxListLength" rows="10"
-                          aria-label="List B"></textarea>
+                <textarea @bind="_right" @bind:event="oninput" @bind:after="EditedAsync" maxlength="@Game.MaxListLength"
+                          rows="10" aria-label="List B"></textarea>
             </section>
         </div>
-        <div class="toggle" role="group" aria-label="Your pick">
-            <button type="button" class="@(Selected(Left))" aria-pressed="@(_side == Left ? "true" : "false")"
-                    @onclick="@(() => ChooseAsync(Left))">Pick list A</button>
-            <button type="button" class="@(Selected(Right))" aria-pressed="@(_side == Right ? "true" : "false")"
-                    @onclick="@(() => ChooseAsync(Right))">Pick list B</button>
-        </div>
-        <p class="muted center-text">Pick a list. Editing a list resets your pick. You can switch until your opponent has picked too.</p>
-    }
-
-    @if (_message is not null)
-    {
-        <p class="error center-text" role="status">@_message</p>
+        <p class="muted center-text">Editing a list takes your pick back. You can switch until your opponent has picked too.</p>
     }
 }
 
@@ -86,75 +94,102 @@ else
 }
 
 @code {
-    private CancellationTokenSource _cts = new();
+    private const int Left = 1;
+    private const int Right = 2;
+
+    private readonly CancellationTokenSource _cts = new();
     private string _token = "";
     private GameDto? _game;
     private string? _error;
     private string? _message;
     private string _left = "";
     private string _right = "";
+    private int _side;
     private bool _inviting;
     private bool _leaving;
+    private bool _offline;
     private bool _sending;
     private bool _unsent;
-    private int _side;
-
-    private const int Left = 1;
-    private const int Right = 2;
+    private int _saves;
 
     [Parameter] public Guid Id { get; set; }
 
+    private string TokenKey => $"token.{Id}";
+
+    /// <summary>What the server has not confirmed yet, so it survives a closed tab while offline.</summary>
+    private string DraftKey => $"draft.{Id}";
+
+    private sealed record Draft(string ListA, string ListB, int Pick);
+
     protected override async Task OnInitializedAsync()
     {
-        _token = await Preferences.GetStringAsync($"token.{Id}") ?? "";
+        _token = await Preferences.GetStringAsync(TokenKey) ?? "";
         if (_token.Length == 0)
         {
             _token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-            await Preferences.SetStringAsync($"token.{Id}", _token);
+            await Preferences.SetStringAsync(TokenKey, _token);
         }
-        try
-        {
-            var result = await Api.JoinAsync(Id, _token);
-            _game = result.Game;
-            _error = result.Error;
-            if (_game is not null) (_left, _right, _side) = (_game.ListA, _game.ListB, _game.Pick);
-        }
-        catch (HttpRequestException) { _error = "No connection to the server – please try again later."; }
-        if (_game is not null) _ = PollAsync(_cts.Token);
+        _ = RunAsync(_cts.Token);
     }
 
-    private async Task PollAsync(CancellationToken ct)
+    /// <summary>Joins, then keeps the page up to date. A bad connection only delays it.</summary>
+    private async Task RunAsync(CancellationToken ct)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
         try
         {
-            while (await timer.WaitForNextTickAsync(ct))
+            do
             {
                 try
                 {
-                    if (_unsent) await SyncAsync();
-                    var wasAlone = _game?.OpponentJoined == false;
-                    var result = await Api.GetGameAsync(Id, _token);
-                    if (result.Game is not null) _game = result.Game;
-                    StateHasChanged();
-                    if (wasAlone && _inviting && _game?.OpponentJoined == true)
-                    {
-                        // long enough to read "Opponent connected"
-                        await Task.Delay(1300, ct);
-                        var closing = CloseInviteAsync();
-                        StateHasChanged();
-                        await closing;
-                        StateHasChanged();
-                    }
-                    if (_game?.OpponentList is not null) return;
+                    if (_game is null) await JoinAsync();
+                    else await RefreshAsync(ct);
                 }
-                catch (HttpRequestException) { /* offline: try again with the next tick */ }
+                catch (HttpRequestException) { _offline = true; }
+                StateHasChanged();
+                if (_error is not null || _game?.OpponentList is not null) return;
             }
+            while (await timer.WaitForNextTickAsync(ct));
         }
         catch (OperationCanceledException) { }
     }
 
-    private string Selected(int side) => _side == side ? "on" : "";
+    private async Task JoinAsync()
+    {
+        var result = await Api.JoinAsync(Id, _token);
+        _offline = false;
+        _error = result.Error;
+        _game = result.Game;
+        if (_game is null) return;
+        (_left, _right, _side) = (_game.ListA, _game.ListB, _game.Pick);
+
+        var draft = await Preferences.GetStringAsync(DraftKey);
+        if (string.IsNullOrEmpty(draft) || _game.OpponentList is not null) return;
+        (_left, _right, _side) = JsonSerializer.Deserialize<Draft>(draft)!;
+        await SyncAsync();
+    }
+
+    private async Task RefreshAsync(CancellationToken ct)
+    {
+        if (_unsent) await SyncAsync();
+
+        var wasAlone = _game?.OpponentJoined == false;
+        var saves = _saves;
+        var result = await Api.GetGameAsync(Id, _token);
+        _offline = false;
+        // a save in the meantime has the newer state
+        if (result.Game is not null && saves == _saves) _game = result.Game;
+        if (_game?.OpponentList is not null) (_message, _unsent) = (null, false);
+
+        if (wasAlone && _inviting && _game?.OpponentJoined == true)
+        {
+            StateHasChanged();
+            await Task.Delay(1300, ct); // long enough to read "Opponent connected"
+            var closing = CloseInviteAsync();
+            StateHasChanged();
+            await closing;
+        }
+    }
 
     private Task EditedAsync()
     {
@@ -172,6 +207,7 @@ else
     private async Task SyncAsync()
     {
         _unsent = true;
+        await Preferences.SetStringAsync(DraftKey, JsonSerializer.Serialize(new Draft(_left, _right, _side)));
         if (_sending) return;
         _sending = true;
         try
@@ -180,18 +216,32 @@ else
             {
                 _unsent = false;
                 var result = await Api.SaveAsync(Id, _token, _left, _right, _side);
+                _saves++;
+                _offline = false;
                 _message = result.Error;
                 _game = result.Game ?? _game;
                 if (result.Error is not null) _side = _game?.Pick ?? 0;
             }
+            await Preferences.SetStringAsync(DraftKey, "");
         }
         catch (HttpRequestException)
         {
-            _unsent = true; // the next poll tries again
-            _message = "No connection to the server – trying again.";
+            _unsent = true; // the next tick tries again
+            _offline = true;
         }
-        finally { _sending = false; }
+        finally
+        {
+            _sending = false;
+            StateHasChanged();
+        }
     }
+
+    private bool Confirmed(int side) => !_unsent && _game?.Pick == side;
+
+    private string Highlight(int side) => _side != side ? "" : Confirmed(side) ? "on" : "on pending";
+
+    private string Label(int side, string name) =>
+        _side != side ? $"Pick list {name}" : Confirmed(side) ? $"Picked list {name}" : $"Picking list {name} …";
 
     private void OpenInvite() => (_inviting, _leaving) = (true, false);
 

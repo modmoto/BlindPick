@@ -1,17 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using BlindPick.Contracts;
 
 namespace BlindPick.Web.Services;
 
 public sealed class Api(HttpClient http)
 {
-    public async Task<Guid> CreateGameAsync()
+    public Task<Guid> CreateGameAsync() => OrOfflineAsync(async () =>
     {
         var response = await http.PostAsync("api/games", null);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<GameCreatedDto>())!.Id;
-    }
+    });
 
     /// <summary>Claims a seat or recognises the player. Error is set when the game is full or missing.</summary>
     public Task<GameResult> JoinAsync(Guid id, string token) => SendAsync(HttpMethod.Post, $"api/games/{id}/join", token);
@@ -21,7 +22,8 @@ public sealed class Api(HttpClient http)
     public Task<GameResult> SaveAsync(Guid id, string token, string listA, string listB, int pick) =>
         SendAsync(HttpMethod.Put, $"api/games/{id}/lists", token, JsonContent.Create(new SaveListsDto(listA, listB, pick)));
 
-    private async Task<GameResult> SendAsync(HttpMethod method, string url, string token, HttpContent? content = null)
+    private Task<GameResult> SendAsync(HttpMethod method, string url, string token, HttpContent? content = null) =>
+        OrOfflineAsync(async () =>
     {
         using var request = new HttpRequestMessage(method, url) { Content = content };
         request.Headers.Add("X-Player-Token", token);
@@ -31,6 +33,16 @@ public sealed class Api(HttpClient http)
             return new GameResult(null, (await response.Content.ReadFromJsonAsync<ErrorDto>())?.Message);
         response.EnsureSuccessStatusCode();
         return new GameResult(await response.Content.ReadFromJsonAsync<GameDto>(), null);
+    });
+
+    /// <summary>A timeout or a foreign answer (a Wi-Fi login page) is the same as no connection.</summary>
+    private static async Task<T> OrOfflineAsync<T>(Func<Task<T>> request)
+    {
+        try { return await request(); }
+        catch (Exception e) when (e is OperationCanceledException or JsonException or NotSupportedException)
+        {
+            throw new HttpRequestException("No usable answer from the server.", e);
+        }
     }
 }
 

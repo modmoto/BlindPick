@@ -159,6 +159,8 @@ input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 1px
 }
 .toggle button + button { border-left: 1px solid var(--accent); }
 .toggle button:hover { background: rgba(56, 232, 255, .12); }
+.toggle button.pending { animation: blink 1s ease-in-out infinite; }
+.chip.bad { color: var(--danger); border-color: rgba(255, 92, 122, .6); }
 .toggle button.on { background: linear-gradient(135deg, var(--accent), #7fb4ff); color: #02121a; }
 .toggle button:disabled { opacity: .6; cursor: default; }
 
