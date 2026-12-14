@@ -1,0 +1,93 @@
+@using Microsoft.JSInterop
+@using QRCoder
+@inject IJSRuntime Js
+
+<div class="overlay @(Leaving ? "leaving" : "")" @onclick="OnClose">
+    <div class="panel sheet" role="dialog" aria-modal="true" aria-label="Invite your opponent" tabindex="-1" @ref="_sheet"
+         @onclick:stopPropagation="true" @onkeydown="KeyAsync">
+        @if (Joined)
+        {
+            <div class="joined" role="status">
+                <span class="tick"></span>
+                <p class="label">Opponent connected</p>
+            </div>
+        }
+        else
+        {
+            <div class="toggle" role="group" aria-label="Invite by">
+                <button type="button" class="@(_link ? "" : "on")" @onclick="@(() => _link = false)">QR code</button>
+                <button type="button" class="@(_link ? "on" : "")" @onclick="@(() => _link = true)">Link</button>
+            </div>
+            <div class="invite-body">
+                @if (_link)
+                {
+                    <input readonly value="@Url" aria-label="Link" @onfocus="SelectAsync" />
+                    <div class="row">
+                        <button type="button" class="btn ghost" @onclick="CopyAsync">@(_copied ? "Copied" : "Copy")</button>
+                        @if (_canShare)
+                        {
+                            <button type="button" class="btn ghost" @onclick="ShareAsync">Share</button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="qr" role="img" aria-label="QR code of the invite link">@_qr</div>
+                }
+            </div>
+            <p class="muted center-text">The first person who opens it takes the second seat.</p>
+            <button type="button" class="close" @onclick="OnClose">Close</button>
+        }
+    </div>
+</div>
+
+@code {
+    private ElementReference _sheet;
+    private MarkupString _qr;
+    private bool _link;
+    private bool _copied;
+    private bool _canShare;
+
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+    [Parameter] public bool Joined { get; set; }
+    [Parameter] public bool Leaving { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var data = QRCodeGenerator.GenerateQrCode(Url, QRCodeGenerator.ECCLevel.M);
+        using var svg = new SvgQRCode(data);
+        _qr = new MarkupString(svg.GetGraphic(4, "#04070d", "#ffffff", true, SvgQRCode.SizingMode.ViewBoxAttribute));
+        try { _canShare = await Js.InvokeAsync<bool>("app.canShare"); }
+        catch (JSException) { }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await _sheet.FocusAsync();
+    }
+
+    private Task KeyAsync(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+
+    private async Task ShareAsync()
+    {
+        try { await Js.InvokeVoidAsync("app.share", Url); }
+        catch (JSException) { }
+    }
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", Url);
+            _copied = true;
+        }
+        catch (JSException) { _copied = false; }
+    }
+
+    private async Task SelectAsync()
+    {
+        try { await Js.InvokeVoidAsync("app.selectInput"); }
+        catch (JSException) { }
+    }
+}

@@ -162,10 +162,39 @@ input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 1px
 .toggle button.on { background: linear-gradient(135deg, var(--accent), #7fb4ff); color: #02121a; }
 .toggle button:disabled { opacity: .6; cursor: default; }
 
-.qr { width: min(13rem, 100%); margin: 0 auto .9rem; background: #fff; }
-.qr svg { display: block; width: 100%; height: auto; }
-@media (max-width: 30rem) {
-    .row { flex-wrap: wrap; }
-    .row input { flex-basis: 100%; }
-    .row .btn { flex: 1; }
+.status { min-height: 2.5rem; align-items: stretch; }
+.chip { min-height: 2.5rem; animation: pop .35s ease-out; }
+.btn.invite { min-height: 2.5rem; margin-left: auto; }
+
+.overlay {
+    position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: var(--pad);
+    background: rgba(2, 5, 10, .72); backdrop-filter: blur(8px); animation: fade .18s ease-out;
 }
+.panel.sheet {
+    --edge: var(--accent); width: min(24rem, 100%); max-height: 100%; overflow-y: auto; margin: 0; padding: 1rem;
+    outline: none; animation: rise .25s cubic-bezier(.2, .9, .3, 1.2);
+}
+.overlay.leaving { animation: fade .18s ease-in reverse forwards; }
+.invite-body { min-height: 19rem; display: flex; flex-direction: column; justify-content: center; gap: .6rem; }
+.invite-body input { flex: none; }
+.invite-body .row .btn { flex: 1; }
+.qr { width: min(18rem, 100%); margin: 0 auto; background: #fff; animation: fade .2s ease-out; }
+.qr svg { display: block; width: 100%; height: auto; }
+.close {
+    display: block; width: 100%; min-height: var(--tap); background: none; border: none; cursor: pointer;
+    color: var(--muted); letter-spacing: .2em; text-transform: uppercase; font-size: .75rem;
+}
+.close:hover { color: var(--fg); }
+
+.joined { min-height: 29rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; }
+.joined .label { color: var(--ok); margin: 0; }
+.tick {
+    width: 6rem; height: 6.8rem; display: grid; place-items: center; background: var(--ok);
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); animation: pop .35s ease-out;
+}
+.tick::after { content: ""; width: 1.3rem; height: 2.6rem; border: solid var(--bg); border-width: 0 .4rem .4rem 0; transform: translateY(-.3rem) rotate(45deg); }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(2rem) scale(.96); } }
+@keyframes pop { from { opacity: 0; transform: scale(.85); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
