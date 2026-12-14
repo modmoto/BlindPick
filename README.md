@@ -9,7 +9,7 @@ and the picks are revealed only when both have chosen.</p>
 ## How it works
 
 1. **Start a blind pick.** One click creates a game and a unique link. No sign-up, no account.
-2. **Invite your opponent.** Tap *Invite* and let them scan the QR code, or switch to the link and copy or share it. The overlay closes by itself as soon as they are there. The first person who opens it takes the second seat, anyone after that sees that the game is full.
+2. **Invite your opponent.** Tap *Invite* and let them scan the QR code, or switch to the link and copy it (on a computer the link is shown first). The overlay closes by itself as soon as they are there. The first person who opens it takes the second seat, anyone after that sees that the game is full.
    Your browser remembers your seat, so closing the tab by accident is fine: just open the link again.
 3. **Write two lists** (A and B) and **pick one**. You can switch the pick or edit the lists as often as you like, as
    long as your opponent has not picked as well. Editing a list takes your pick back.

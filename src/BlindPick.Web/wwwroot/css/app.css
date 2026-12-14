@@ -167,7 +167,7 @@ input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 1px
 .btn.invite { min-height: 2.5rem; margin-left: auto; }
 
 .overlay {
-    position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: var(--pad);
+    position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-start; justify-content: center; padding: 12vh var(--pad) var(--pad);
     background: rgba(2, 5, 10, .72); backdrop-filter: blur(8px); animation: fade .18s ease-out;
 }
 .panel.sheet {
@@ -175,9 +175,7 @@ input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 1px
     outline: none; animation: rise .25s cubic-bezier(.2, .9, .3, 1.2);
 }
 .overlay.leaving { animation: fade .18s ease-in reverse forwards; }
-.invite-body { min-height: 19rem; display: flex; flex-direction: column; justify-content: center; gap: .6rem; }
-.invite-body input { flex: none; }
-.invite-body .row .btn { flex: 1; }
+.invite-body { margin-bottom: .75rem; }
 .qr { width: min(18rem, 100%); margin: 0 auto; background: #fff; animation: fade .2s ease-out; }
 .qr svg { display: block; width: 100%; height: auto; }
 .close {
@@ -186,7 +184,7 @@ input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 1px
 }
 .close:hover { color: var(--fg); }
 
-.joined { min-height: 29rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; }
+.joined { min-height: 16rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; }
 .joined .label { color: var(--ok); margin: 0; }
 .tick {
     width: 6rem; height: 6.8rem; display: grid; place-items: center; background: var(--ok);

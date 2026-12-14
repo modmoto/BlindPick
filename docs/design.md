@@ -21,7 +21,7 @@ Hexagonal (ports & adapters). UI is replaceable, the API is the only interface.
 | 7 | Concurrent writes use a version number on the game document | Two players joining or choosing at once must not overwrite each other |
 | 8 | Daily Hangfire job deletes games older than 30 days | Links are throwaway |
 | 9 | No sign-in at all, no admin area; the Hangfire dashboard exists only in the sync process, which listens inside the container | The site is fully anonymous; deviates from the template, which always has a login |
-| 10 | Invite by QR code (generated in the browser with QRCoder) and the system share sheet, in an overlay opened on demand that closes once the opponent joins; no NFC | Web pages cannot talk phone to phone, Web NFC only reads tags and is missing on iOS; the link never goes to a third party |
+| 10 | Invite by QR code (generated in the browser with QRCoder) or copied link, in an overlay opened on demand that closes once the opponent joins; no NFC | Web pages cannot talk phone to phone, Web NFC only reads tags and is missing on iOS; the link never goes to a third party |
 
 ## Open points
 

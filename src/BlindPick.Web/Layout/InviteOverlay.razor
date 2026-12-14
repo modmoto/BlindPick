@@ -21,13 +21,9 @@
             <div class="invite-body">
                 @if (_link)
                 {
-                    <input readonly value="@Url" aria-label="Link" @onfocus="SelectAsync" />
                     <div class="row">
+                        <input readonly value="@Url" aria-label="Link" @onfocus="SelectAsync" />
                         <button type="button" class="btn ghost" @onclick="CopyAsync">@(_copied ? "Copied" : "Copy")</button>
-                        @if (_canShare)
-                        {
-                            <button type="button" class="btn ghost" @onclick="ShareAsync">Share</button>
-                        }
                     </div>
                 }
                 else
@@ -46,7 +42,6 @@
     private MarkupString _qr;
     private bool _link;
     private bool _copied;
-    private bool _canShare;
 
     [Parameter, EditorRequired] public string Url { get; set; } = "";
     [Parameter] public bool Joined { get; set; }
@@ -58,7 +53,8 @@
         using var data = QRCodeGenerator.GenerateQrCode(Url, QRCodeGenerator.ECCLevel.M);
         using var svg = new SvgQRCode(data);
         _qr = new MarkupString(svg.GetGraphic(4, "#04070d", "#ffffff", true, SvgQRCode.SizingMode.ViewBoxAttribute));
-        try { _canShare = await Js.InvokeAsync<bool>("app.canShare"); }
+        // phones show the code to the person next to them, at a desk the link gets sent
+        try { _link = !await Js.InvokeAsync<bool>("app.isTouch"); }
         catch (JSException) { }
     }
 
@@ -68,12 +64,6 @@
     }
 
     private Task KeyAsync(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
-
-    private async Task ShareAsync()
-    {
-        try { await Js.InvokeVoidAsync("app.share", Url); }
-        catch (JSException) { }
-    }
 
     private async Task CopyAsync()
     {

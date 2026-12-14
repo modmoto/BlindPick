@@ -3,12 +3,5 @@ window.app = window.app || {};
 
 window.app.selectInput = () => document.activeElement?.select?.();
 
-window.app.canShare = () => !!navigator.share;
-
-window.app.share = async url => {
-    try {
-        await navigator.share({ title: 'BlindPick', url });
-    } catch {
-        // closed without sharing
-    }
-};
+// a phone or tablet: the main pointer is a finger
+window.app.isTouch = () => matchMedia('(pointer: coarse)').matches;
