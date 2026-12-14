@@ -1,13 +1,18 @@
+using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
 using BlindPick.Application.Ports;
 using BlindPick.Domain.Games;
 
 namespace BlindPick.Adapters.Mongo;
 
+// games stored by an older version have other fields
+[BsonIgnoreExtraElements]
 internal sealed class PlayerDoc
 {
     public string Token { get; set; } = "";
-    public string? ChosenList { get; set; }
+    public string ListA { get; set; } = "";
+    public string ListB { get; set; } = "";
+    public Side? Pick { get; set; }
 }
 
 internal sealed class GameDoc
@@ -27,7 +32,7 @@ internal sealed class GameRepository(MongoContext context) : IGameRepository
     {
         var doc = await context.Games.Find(d => d.Id == id).FirstOrDefaultAsync(ct);
         return doc is null ? null : Game.Restore(doc.Id, new DateTimeOffset(doc.CreatedAt, TimeSpan.Zero), doc.Version,
-            doc.Players.Select(p => new Player(p.Token, p.ChosenList)));
+            doc.Players.Select(p => new Player(p.Token, p.ListA, p.ListB, p.Pick)));
     }
 
     public async Task SaveAsync(Game game, CancellationToken ct = default)
@@ -45,6 +50,6 @@ internal sealed class GameRepository(MongoContext context) : IGameRepository
         Id = game.Id,
         CreatedAt = game.CreatedAt.UtcDateTime,
         Version = version,
-        Players = [.. game.Players.Select(p => new PlayerDoc { Token = p.Token, ChosenList = p.ChosenList })],
+        Players = [.. game.Players.Select(p => new PlayerDoc { Token = p.Token, ListA = p.ListA, ListB = p.ListB, Pick = p.Pick })],
     };
 }

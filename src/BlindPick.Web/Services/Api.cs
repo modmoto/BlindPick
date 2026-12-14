@@ -18,10 +18,8 @@ public sealed class Api(HttpClient http)
 
     public Task<GameResult> GetGameAsync(Guid id, string token) => SendAsync(HttpMethod.Get, $"api/games/{id}", token);
 
-    public Task<GameResult> ChooseAsync(Guid id, string token, string list) =>
-        SendAsync(HttpMethod.Post, $"api/games/{id}/choose", token, JsonContent.Create(new ChooseListDto(list)));
-
-    public Task<GameResult> WithdrawAsync(Guid id, string token) => SendAsync(HttpMethod.Post, $"api/games/{id}/withdraw", token);
+    public Task<GameResult> SaveAsync(Guid id, string token, string listA, string listB, int pick) =>
+        SendAsync(HttpMethod.Put, $"api/games/{id}/lists", token, JsonContent.Create(new SaveListsDto(listA, listB, pick)));
 
     private async Task<GameResult> SendAsync(HttpMethod method, string url, string token, HttpContent? content = null)
     {

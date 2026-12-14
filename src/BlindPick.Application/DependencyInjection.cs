@@ -11,8 +11,7 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<CreateGame>();
         services.AddScoped<JoinGame>();
-        services.AddScoped<ChooseList>();
-        services.AddScoped<WithdrawPick>();
+        services.AddScoped<SaveLists>();
         services.AddScoped<GetGame>();
         return services;
     }

@@ -15,13 +15,13 @@ internal sealed class InMemoryGameRepository : IGameRepository
 
     public Task<Game?> FindAsync(Guid id, CancellationToken ct = default) =>
         Task.FromResult(_games.TryGetValue(id, out var g)
-            ? Game.Restore(g.Id, g.CreatedAt, g.Version, g.Players.Select(p => new Player(p.Token, p.ChosenList)))
+            ? Game.Restore(g.Id, g.CreatedAt, g.Version, g.Players.Select(p => new Player(p.Token, p.ListA, p.ListB, p.Pick)))
             : null);
 
     public Task SaveAsync(Game game, CancellationToken ct = default)
     {
         _games[game.Id] = Game.Restore(game.Id, game.CreatedAt, game.Version + 1,
-            game.Players.Select(p => new Player(p.Token, p.ChosenList)));
+            game.Players.Select(p => new Player(p.Token, p.ListA, p.ListB, p.Pick)));
         return Task.CompletedTask;
     }
 

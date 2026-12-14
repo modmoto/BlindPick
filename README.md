@@ -24,8 +24,8 @@ and the picks are revealed only when both have chosen.</p>
 
 ## Good to know
 
-- **Blind for real.** Only the list you pick is sent to the server, the other one never leaves your browser. The
-  opponent's pick is not sent to you before both have picked.
+- **Blind for real.** Your opponent only ever gets the list you picked, and only once both of you have picked.
+- **Nothing gets lost.** Both lists and your pick are saved while you type, so closing the tab is fine.
 - **Fully anonymous.** No login, no cookies, no tracking. A random key in the browser's local storage proves your seat
   (not shared between devices).
 - **Throwaway.** A daily Hangfire job deletes games older than 30 days.

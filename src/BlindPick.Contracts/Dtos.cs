@@ -3,8 +3,9 @@ namespace BlindPick.Contracts;
 public sealed record GameCreatedDto(Guid Id);
 
 public sealed record GameDto(bool IsPlayer, bool OpponentJoined, bool HasChosen, bool OpponentHasChosen,
-    string? MyList, string? OpponentList);
+    string ListA, string ListB, int Pick, string? MyList, string? OpponentList);
 
-public sealed record ChooseListDto(string? List);
+/// <summary>Pick: 0 none, 1 list A, 2 list B.</summary>
+public sealed record SaveListsDto(string? ListA, string? ListB, int Pick);
 
 public sealed record ErrorDto(string Message);

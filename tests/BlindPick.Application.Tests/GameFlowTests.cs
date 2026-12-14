@@ -1,6 +1,7 @@
 using BlindPick.Application.Ports;
 using BlindPick.Application.UseCases;
 using BlindPick.Domain.Common;
+using BlindPick.Domain.Games;
 
 namespace BlindPick.Application.Tests;
 
@@ -19,10 +20,10 @@ public class GameFlowTests
         var join = new JoinGame(_games);
         await join.ExecuteAsync(id, A, Ct);
         await join.ExecuteAsync(id, B, Ct);
-        var choose = new ChooseList(_games);
+        var save = new SaveLists(_games);
 
-        await choose.ExecuteAsync(id, A, "left", Ct);
-        var view = await choose.ExecuteAsync(id, B, "right", Ct);
+        await save.ExecuteAsync(id, A, "left", "", Side.A, Ct);
+        var view = await save.ExecuteAsync(id, B, "", "right", Side.B, Ct);
 
         Assert.Equal("left", view.OpponentList);
     }

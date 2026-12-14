@@ -20,16 +20,11 @@ public sealed class JoinGame(IGameRepository games)
         GameUpdate.RunAsync(games, id, g => g.Join(token), token, ct);
 }
 
-public sealed class ChooseList(IGameRepository games)
+public sealed class SaveLists(IGameRepository games)
 {
-    public Task<PlayerView> ExecuteAsync(Guid id, string? token, string? list, CancellationToken ct = default) =>
-        GameUpdate.RunAsync(games, id, g => g.Choose(token, list), token, ct);
-}
-
-public sealed class WithdrawPick(IGameRepository games)
-{
-    public Task<PlayerView> ExecuteAsync(Guid id, string? token, CancellationToken ct = default) =>
-        GameUpdate.RunAsync(games, id, g => g.Withdraw(token), token, ct);
+    public Task<PlayerView> ExecuteAsync(Guid id, string? token, string? listA, string? listB, Side? pick,
+        CancellationToken ct = default) =>
+        GameUpdate.RunAsync(games, id, g => g.Save(token, listA, listB, pick), token, ct);
 }
 
 public sealed class GetGame(IGameRepository games)

@@ -19,17 +19,15 @@ internal static class Endpoints
         api.MapGet("/games/{id:guid}", async (Guid id, HttpRequest request, GetGame get, CancellationToken ct) =>
             await get.ExecuteAsync(id, Token(request), ct) is { } view ? Results.Ok(ToDto(view)) : Results.NotFound());
 
-        api.MapPost("/games/{id:guid}/choose", async (Guid id, ChooseListDto body, HttpRequest request, ChooseList choose,
+        api.MapPut("/games/{id:guid}/lists", async (Guid id, SaveListsDto body, HttpRequest request, SaveLists save,
                 CancellationToken ct) =>
-            ToDto(await choose.ExecuteAsync(id, Token(request), body.List, ct)));
-
-        api.MapPost("/games/{id:guid}/withdraw", async (Guid id, HttpRequest request, WithdrawPick withdraw,
-                CancellationToken ct) =>
-            ToDto(await withdraw.ExecuteAsync(id, Token(request), ct)));
+            ToDto(await save.ExecuteAsync(id, Token(request), body.ListA, body.ListB,
+                body.Pick == 0 ? null : (Side)body.Pick, ct)));
     }
 
     private static string? Token(HttpRequest request) => request.Headers["X-Player-Token"].FirstOrDefault();
 
     private static GameDto ToDto(PlayerView v) =>
-        new(v.IsPlayer, v.OpponentJoined, v.HasChosen, v.OpponentHasChosen, v.MyList, v.OpponentList);
+        new(v.IsPlayer, v.OpponentJoined, v.HasChosen, v.OpponentHasChosen, v.ListA, v.ListB, (int?)v.Pick ?? 0, v.MyList,
+            v.OpponentList);
 }

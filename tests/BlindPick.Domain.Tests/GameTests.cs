@@ -10,6 +10,14 @@ public class GameTests
 
     private static Game NewGame() => Game.Create(DateTimeOffset.UtcNow);
 
+    private static Game NewGameWithBoth()
+    {
+        var game = NewGame();
+        game.Join(A);
+        game.Join(B);
+        return game;
+    }
+
     [Fact]
     public void Third_person_cannot_join()
     {
@@ -31,12 +39,11 @@ public class GameTests
     }
 
     [Fact]
-    public void Opponent_list_stays_hidden_until_both_chose()
+    public void Opponent_pick_stays_hidden_until_both_picked()
     {
-        var game = NewGame();
-        game.Join(A);
-        game.Join(B);
-        game.Choose(A, "mine");
+        var game = NewGameWithBoth();
+        game.Save(A, "mine", "", Side.A);
+        game.Save(B, "their a", "their b", null);
 
         var view = game.ViewFor(A);
         Assert.True(view.HasChosen);
@@ -46,13 +53,11 @@ public class GameTests
     }
 
     [Fact]
-    public void Both_lists_are_revealed_once_both_chose()
+    public void Only_the_picked_lists_are_revealed()
     {
-        var game = NewGame();
-        game.Join(A);
-        game.Join(B);
-        game.Choose(A, " first ");
-        game.Choose(B, "second");
+        var game = NewGameWithBoth();
+        game.Save(A, " first ", "not picked", Side.A);
+        game.Save(B, "not picked either", "second", Side.B);
 
         Assert.Equal("second", game.ViewFor(A).OpponentList);
         Assert.Equal("first", game.ViewFor(B).OpponentList);
@@ -60,61 +65,47 @@ public class GameTests
     }
 
     [Fact]
-    public void Choice_can_be_switched_until_the_opponent_chose()
+    public void Lists_are_kept_for_coming_back()
     {
-        var game = NewGame();
-        game.Join(A);
-        game.Join(B);
-        game.Choose(A, "one");
-        game.Choose(A, "two");
+        var game = NewGameWithBoth();
+        game.Save(A, "one", "two", null);
 
-        Assert.Equal("two", game.ViewFor(A).MyList);
+        var view = game.ViewFor(A);
+        Assert.Equal(("one", "two", false), (view.ListA, view.ListB, view.HasChosen));
     }
 
     [Fact]
-    public void Withdrawn_pick_is_gone()
+    public void Pick_can_be_switched_and_taken_back_until_the_opponent_picked()
     {
-        var game = NewGame();
-        game.Join(A);
-        game.Choose(A, "one");
-        game.Withdraw(A);
+        var game = NewGameWithBoth();
+        game.Save(A, "one", "two", Side.A);
+        game.Save(A, "one", "two", Side.B);
+        Assert.Equal("two", game.ViewFor(A).MyList);
 
+        game.Save(A, "one", "two edited", null);
         Assert.False(game.ViewFor(A).HasChosen);
     }
 
     [Fact]
-    public void Pick_cannot_be_withdrawn_once_both_chose()
+    public void Nothing_changes_once_both_picked()
     {
-        var game = NewGame();
-        game.Join(A);
-        game.Join(B);
-        game.Choose(A, "one");
-        game.Choose(B, "other");
+        var game = NewGameWithBoth();
+        game.Save(A, "one", "", Side.A);
+        game.Save(B, "other", "", Side.A);
 
-        Assert.Throws<DomainException>(() => game.Withdraw(A));
-    }
-
-    [Fact]
-    public void Choice_is_locked_once_both_chose()
-    {
-        var game = NewGame();
-        game.Join(A);
-        game.Join(B);
-        game.Choose(A, "one");
-        game.Choose(B, "other");
-
-        Assert.Throws<DomainException>(() => game.Choose(A, "two"));
+        Assert.Throws<DomainException>(() => game.Save(A, "two", "", Side.A));
+        Assert.Throws<DomainException>(() => game.Save(A, "one", "", null));
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("  ")]
-    public void Empty_list_is_refused(string? list)
+    public void An_empty_list_cannot_be_picked(string? list)
     {
         var game = NewGame();
         game.Join(A);
 
-        Assert.Throws<DomainException>(() => game.Choose(A, list));
+        Assert.Throws<DomainException>(() => game.Save(A, list, "other", Side.A));
     }
 
     [Fact]
@@ -124,7 +115,7 @@ public class GameTests
         game.Join(A);
 
         Assert.False(game.ViewFor(B).IsPlayer);
-        Assert.Throws<DomainException>(() => game.Choose(B, "x"));
+        Assert.Throws<DomainException>(() => game.Save(B, "x", "", Side.A));
     }
 
     [Fact]

@@ -56,19 +56,19 @@ else
         <div class="lists">
             <section class="panel">
                 <p class="label">List A</p>
-                <textarea @bind="_left" @bind:after="EditedAsync" maxlength="@Game.MaxListLength" rows="10"
+                <textarea @bind="_left" @bind:event="oninput" @bind:after="EditedAsync" maxlength="@Game.MaxListLength" rows="10"
                           aria-label="List A"></textarea>
             </section>
             <section class="panel">
                 <p class="label">List B</p>
-                <textarea @bind="_right" @bind:after="EditedAsync" maxlength="@Game.MaxListLength" rows="10"
+                <textarea @bind="_right" @bind:event="oninput" @bind:after="EditedAsync" maxlength="@Game.MaxListLength" rows="10"
                           aria-label="List B"></textarea>
             </section>
         </div>
         <div class="toggle" role="group" aria-label="Your pick">
-            <button type="button" class="@(Selected(Left))" aria-pressed="@(_side == Left ? "true" : "false")" disabled="@_busy"
+            <button type="button" class="@(Selected(Left))" aria-pressed="@(_side == Left ? "true" : "false")"
                     @onclick="@(() => ChooseAsync(Left))">Pick list A</button>
-            <button type="button" class="@(Selected(Right))" aria-pressed="@(_side == Right ? "true" : "false")" disabled="@_busy"
+            <button type="button" class="@(Selected(Right))" aria-pressed="@(_side == Right ? "true" : "false")"
                     @onclick="@(() => ChooseAsync(Right))">Pick list B</button>
         </div>
         <p class="muted center-text">Pick a list. Editing a list resets your pick. You can switch until your opponent has picked too.</p>
@@ -93,9 +93,10 @@ else
     private string? _message;
     private string _left = "";
     private string _right = "";
-    private bool _busy;
     private bool _inviting;
     private bool _leaving;
+    private bool _sending;
+    private bool _unsent;
     private int _side;
 
     private const int Left = 1;
@@ -111,17 +112,12 @@ else
             _token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
             await Preferences.SetStringAsync($"token.{Id}", _token);
         }
-        _left = await Preferences.GetStringAsync($"left.{Id}") ?? "";
-        _right = await Preferences.GetStringAsync($"right.{Id}") ?? "";
-        _side = int.TryParse(await Preferences.GetStringAsync($"side.{Id}"), out var side) ? side : 0;
-
         try
         {
             var result = await Api.JoinAsync(Id, _token);
             _game = result.Game;
             _error = result.Error;
-            if (_game is { HasChosen: false }) _side = 0;
-            else if (_game?.MyList is { } mine && _side == 0) _side = mine == _left.Trim() ? Left : mine == _right.Trim() ? Right : 0;
+            if (_game is not null) (_left, _right, _side) = (_game.ListA, _game.ListB, _game.Pick);
         }
         catch (HttpRequestException) { _error = "No connection to the server – please try again later."; }
         if (_game is not null) _ = PollAsync(_cts.Token);
@@ -136,6 +132,7 @@ else
             {
                 try
                 {
+                    if (_unsent) await SyncAsync();
                     var wasAlone = _game?.OpponentJoined == false;
                     var result = await Api.GetGameAsync(Id, _token);
                     if (result.Game is not null) _game = result.Game;
@@ -159,41 +156,41 @@ else
 
     private string Selected(int side) => _side == side ? "on" : "";
 
-    private async Task EditedAsync()
+    private Task EditedAsync()
     {
-        await Preferences.SetStringAsync($"left.{Id}", _left);
-        await Preferences.SetStringAsync($"right.{Id}", _right);
-        if (_side == 0 || _game?.OpponentList is not null) return;
-        _message = null;
-        try
-        {
-            var result = await Api.WithdrawAsync(Id, _token);
-            _game = result.Game ?? _game;
-            _message = result.Error;
-            if (result.Error is null) await SetSideAsync(0);
-        }
-        catch (HttpRequestException) { _message = "No connection to the server – please try again."; }
+        _side = 0; // editing takes the pick back
+        return SyncAsync();
     }
 
-    private async Task SetSideAsync(int side)
+    private Task ChooseAsync(int side)
     {
         _side = side;
-        await Preferences.SetStringAsync($"side.{Id}", side.ToString());
+        return SyncAsync();
     }
 
-    private async Task ChooseAsync(int side)
+    /// <summary>One request at a time, always with the latest state, so nothing can overtake anything.</summary>
+    private async Task SyncAsync()
     {
-        _busy = true;
-        _message = null;
+        _unsent = true;
+        if (_sending) return;
+        _sending = true;
         try
         {
-            var result = await Api.ChooseAsync(Id, _token, side == Left ? _left : _right);
-            _game = result.Game ?? _game;
-            _message = result.Error;
-            if (result.Error is null) await SetSideAsync(side);
+            while (_unsent)
+            {
+                _unsent = false;
+                var result = await Api.SaveAsync(Id, _token, _left, _right, _side);
+                _message = result.Error;
+                _game = result.Game ?? _game;
+                if (result.Error is not null) _side = _game?.Pick ?? 0;
+            }
         }
-        catch (HttpRequestException) { _message = "No connection to the server – please try again."; }
-        finally { _busy = false; }
+        catch (HttpRequestException)
+        {
+            _unsent = true; // the next poll tries again
+            _message = "No connection to the server – trying again.";
+        }
+        finally { _sending = false; }
     }
 
     private void OpenInvite() => (_inviting, _leaving) = (true, false);
