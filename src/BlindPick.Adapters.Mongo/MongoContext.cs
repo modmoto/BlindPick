@@ -25,26 +25,14 @@ internal sealed class MongoContext
 
     public async Task EnsureIndexesAsync()
     {
-        var lifetime = TimeSpan.FromDays(30);
         try
         {
-            await Games.Indexes.CreateOneAsync(new CreateIndexModel<GameDoc>(
-                Builders<GameDoc>.IndexKeys.Ascending(d => d.CreatedAt),
-                new CreateIndexOptions { ExpireAfter = lifetime }));
+            await Games.Indexes.CreateOneAsync(
+                new CreateIndexModel<GameDoc>(Builders<GameDoc>.IndexKeys.Ascending(d => d.CreatedAt)));
         }
-        catch (MongoCommandException e) when (e.Code == 85)
+        catch (MongoCommandException e) when (e.Code is 85 or 86)
         {
-            // Convert the original non-TTL index in place on existing installations.
-            await Games.Database.RunCommandAsync<BsonDocument>(new BsonDocument
-            {
-                { "collMod", Games.CollectionNamespace.CollectionName },
-                { "index", new BsonDocument
-                    {
-                        { "name", "CreatedAt_1" },
-                        { "expireAfterSeconds", (int)lifetime.TotalSeconds }
-                    }
-                }
-            });
+            // an expiring index of the same name already exists, keep it
         }
     }
 }

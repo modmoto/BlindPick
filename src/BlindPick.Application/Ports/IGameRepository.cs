@@ -12,4 +12,6 @@ public interface IGameRepository
 
     /// <summary>Throws <see cref="ConcurrentUpdateException"/> when the game changed since it was loaded.</summary>
     Task SaveAsync(Game game, CancellationToken ct = default);
+
+    Task<long> DeleteCreatedBeforeAsync(DateTimeOffset cutoff, CancellationToken ct = default);
 }

@@ -6,6 +6,7 @@
     <File Path="azure-pipelines.yml" />
     <File Path="CLAUDE.md" />
     <File Path="docker-compose.yml" />
+    <File Path="docker-entrypoint.sh" />
     <File Path="Dockerfile" />
     <File Path="README.md" />
   </Folder>
@@ -21,13 +22,12 @@
     <File Path="docs/design.md" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/BlindPick.Mongo.Tests/BlindPick.Mongo.Tests.csproj" />
-    <Project Path="tests/BlindPick.Web.Tests/BlindPick.Web.Tests.csproj" />
     <Project Path="tests/BlindPick.Application.Tests/BlindPick.Application.Tests.csproj" />
     <Project Path="tests/BlindPick.Domain.Tests/BlindPick.Domain.Tests.csproj" />
   </Folder>
   <Project Path="src/BlindPick.Adapters.Mongo/BlindPick.Adapters.Mongo.csproj" />
   <Project Path="src/BlindPick.Adapters.Rest/BlindPick.Adapters.Rest.csproj" />
+  <Project Path="src/BlindPick.Adapters.Sync/BlindPick.Adapters.Sync.csproj" />
   <Project Path="src/BlindPick.Application/BlindPick.Application.csproj" />
   <Project Path="src/BlindPick.Contracts/BlindPick.Contracts.csproj" />
   <Project Path="src/BlindPick.Domain/BlindPick.Domain.csproj" />

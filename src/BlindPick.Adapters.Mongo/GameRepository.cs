@@ -12,7 +12,6 @@ internal sealed class PlayerDoc
     public string Token { get; set; } = "";
     public string ListA { get; set; } = "";
     public string ListB { get; set; } = "";
-    public long Revision { get; set; }
     public Side? Pick { get; set; }
 }
 
@@ -33,7 +32,7 @@ internal sealed class GameRepository(MongoContext context) : IGameRepository
     {
         var doc = await context.Games.Find(d => d.Id == id).FirstOrDefaultAsync(ct);
         return doc is null ? null : Game.Restore(doc.Id, new DateTimeOffset(doc.CreatedAt, TimeSpan.Zero), doc.Version,
-            doc.Players.Select(p => new Player(p.Token, p.ListA, p.ListB, p.Pick, p.Revision)));
+            doc.Players.Select(p => new Player(p.Token, p.ListA, p.ListB, p.Pick)));
     }
 
     public async Task SaveAsync(Game game, CancellationToken ct = default)
@@ -43,11 +42,14 @@ internal sealed class GameRepository(MongoContext context) : IGameRepository
         if (result.MatchedCount == 0) throw new ConcurrentUpdateException();
     }
 
+    public async Task<long> DeleteCreatedBeforeAsync(DateTimeOffset cutoff, CancellationToken ct = default) =>
+        (await context.Games.DeleteManyAsync(d => d.CreatedAt < cutoff.UtcDateTime, ct)).DeletedCount;
+
     private static GameDoc ToDoc(Game game, int version) => new()
     {
         Id = game.Id,
         CreatedAt = game.CreatedAt.UtcDateTime,
         Version = version,
-        Players = [.. game.Players.Select(p => new PlayerDoc { Token = p.Token, ListA = p.ListA, ListB = p.ListB, Pick = p.Pick, Revision = p.Revision })],
+        Players = [.. game.Players.Select(p => new PlayerDoc { Token = p.Token, ListA = p.ListA, ListB = p.ListB, Pick = p.Pick })],
     };
 }

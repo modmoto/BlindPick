@@ -47,11 +47,12 @@ async function onActivate(event) {
         .map(key => caches.delete(key)));
 }
 
-// the API and file downloads must reach the server
+// server-rendered pages (Hangfire dashboard), the API and file downloads must reach the server
 function isAppRequest(request) {
     const url = new URL(request.url);
     return request.method === 'GET'
         && url.origin === self.origin
+        && !url.pathname.startsWith('/hangfire')
         && !url.pathname.startsWith('/api/');
 }
 
