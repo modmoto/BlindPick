@@ -14,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<SaveLists>();
         services.AddScoped<GetGame>();
         services.AddScoped<GetMyPicks>();
+        services.AddScoped<ClaimSeats>();
         return services;
     }
 

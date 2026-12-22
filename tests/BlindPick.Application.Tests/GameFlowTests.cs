@@ -72,6 +72,18 @@ public class GameFlowTests
         Assert.True(pick.View.IsPlayer);
     }
 
+    [Fact]
+    public async Task Anonymous_picks_of_a_device_show_up_after_signing_in()
+    {
+        var id = await new CreateGame(_games, new SystemClock()).ExecuteAsync(Ct);
+        await new JoinGame(_games).ExecuteAsync(id, new(A), Ct);
+
+        await new ClaimSeats(_games).ExecuteAsync("alice",
+            new Dictionary<Guid, string> { [id] = A, [Guid.NewGuid()] = B }, Ct);
+
+        Assert.Equal(id, Assert.Single(await new GetMyPicks(_games).ExecuteAsync("alice", Ct)).Id);
+    }
+
     private sealed class FixedClock(DateTimeOffset now) : IClock
     {
         public DateTimeOffset Now => now;

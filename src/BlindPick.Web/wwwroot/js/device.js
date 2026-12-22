@@ -13,6 +13,11 @@ window.app.reachable = async url => {
     }
 };
 
+// the stored values whose key starts with the prefix, by the rest of the key
+window.app.stored = prefix => Object.fromEntries(Object.keys(localStorage)
+    .filter(key => key.startsWith(prefix))
+    .map(key => [key.slice(prefix.length), localStorage.getItem(key)]));
+
 window.app.selectInput = () => document.activeElement?.select?.();
 
 // a phone or tablet: the main pointer is a finger

@@ -25,7 +25,7 @@ public sealed class Player(string token, string listA = "", string listB = "", S
     public string Token { get; } = token;
 
     /// <summary>The account the seat belongs to, null for an anonymous seat.</summary>
-    public string? UserId { get; } = userId;
+    public string? UserId { get; internal set; } = userId;
     public string ListA { get; internal set; } = listA;
     public string ListB { get; internal set; } = listB;
     public Side? Pick { get; internal set; } = pick;
@@ -61,9 +61,23 @@ public sealed class Game
     public void Join(PlayerKey key)
     {
         RequireToken(key.Token);
+        Claim(key);
         if (Find(key) is not null) return;
         if (_players.Count >= MaxPlayers) throw new DomainException("This game already has two players.");
         _players.Add(new Player(key.Token!, userId: key.UserId));
+    }
+
+    /// <summary>
+    /// Gives the anonymous seat of this browser to the signed-in account. An account never holds both seats.
+    /// Returns whether anything changed.
+    /// </summary>
+    public bool Claim(PlayerKey key)
+    {
+        if (key.UserId is null || _players.Any(p => p.UserId == key.UserId)) return false;
+        var seat = _players.FirstOrDefault(p => p.UserId is null && SameToken(p.Token, key.Token));
+        if (seat is null) return false;
+        seat.UserId = key.UserId;
+        return true;
     }
 
     /// <summary>Stores both lists and the pick (null: none). Locked once both players have picked.</summary>

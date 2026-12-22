@@ -19,6 +19,13 @@ public sealed class Preferences(IJSRuntime js)
         catch (JSException) { /* storage unavailable: the value lasts for this page only */ }
     }
 
+    /// <summary>The player keys stored on this device, by game.</summary>
+    public async Task<Dictionary<Guid, string>> SeatsAsync()
+    {
+        try { return await js.InvokeAsync<Dictionary<Guid, string>>("app.stored", Prefix + "token."); }
+        catch (JSException) { return []; }
+    }
+
     public async Task<bool> GetAsync(string key) => await GetStringAsync(key) == "1";
 
     public Task SetAsync(string key, bool value) => SetStringAsync(key, value ? "1" : "0");

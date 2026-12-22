@@ -23,7 +23,7 @@ Hexagonal (ports & adapters). UI is replaceable, the API is the only interface.
 | 9 | Sign-in with the shared identity provider is optional and only adds "My picks"; no admin area, the Hangfire dashboard exists only in the sync process | Open the own picks from other devices without forcing anyone to sign up |
 | 10 | Invite by QR code (generated in the browser with QRCoder) or copied link, in an overlay opened on demand that closes once the opponent joins; no NFC | Web pages cannot talk phone to phone, Web NFC only reads tags and is missing on iOS; the link never goes to a third party |
 | 11 | Lists need no text, an empty one can be picked (with a hint). The lists typed last stay in the browser as the default of the next game, without a clear button. On phones the two lists are previews side by side that fly out at the top when tapped; after the reveal the opponent comes first | At the table a word like "Firebats" is enough; the same two lists are used over a tournament |
-| 12 | A seat taken before signing in stays anonymous | No claiming of old games, keeps the rules simple |
+| 12 | Signing in takes the anonymous seats of this browser into the account (when a game is joined, and for all stored keys after sign-in). An account never holds both seats of a game | A pick made before signing in by accident is not lost |
 | 13 | A device without unsent input takes over the lists and the pick from the server | The same account can have a game open on two devices |
 
 ## Open points

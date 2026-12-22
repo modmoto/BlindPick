@@ -1,6 +1,8 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @implements IDisposable
 @inject Session Session
+@inject Api Api
+@inject Preferences Preferences
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Nav
 
@@ -20,6 +22,7 @@
 @code {
     private bool _signedIn;
     private string? _name;
+    private bool _claimed;
 
     protected override async Task OnInitializedAsync()
     {
@@ -35,6 +38,15 @@
         var user = await Session.UserAsync();
         _name = user?.Identity?.Name;
         _signedIn = user is not null || await Session.WasSignedInAsync();
+        if (user is not null && !_claimed) await ClaimAsync();
+    }
+
+    /// <summary>What was picked anonymously on this device moves into the account right after signing in.</summary>
+    private async Task ClaimAsync()
+    {
+        _claimed = true;
+        try { await Api.MyPicksAsync(await Preferences.SeatsAsync()); }
+        catch (HttpRequestException) { _claimed = false; } // My picks claims them as well
     }
 
     private async Task SignOutAsync()

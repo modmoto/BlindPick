@@ -13,4 +13,7 @@ public sealed record ErrorDto(string Message);
 
 public sealed record AuthConfigDto(string Authority, string ClientId, IReadOnlyList<string> Scopes);
 
+/// <summary>The player keys this browser holds, by game.</summary>
+public sealed record DeviceSeatsDto(Dictionary<Guid, string> Tokens);
+
 public sealed record SavedPickDto(Guid Id, DateTimeOffset CreatedAt, GameDto Game);

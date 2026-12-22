@@ -29,7 +29,8 @@ and the picks are revealed only when both have chosen.</p>
   default in your next game.
 - **No text needed.** A name is enough, and even an empty list can be picked.
 - **Sign-in is optional.** Anonymously, a random key in the browser's local storage proves your seat. Signed in, the picks
-  you start or join are kept under *My picks* and open on every device. No tracking.
+  you start or join are kept under *My picks* and open on every device, including those made anonymously in the same
+  browser before signing in. No tracking.
 - **Throwaway.** A daily Hangfire job deletes anonymous games older than 30 days.
 - **PWA.** Installable and works offline for the app shell; playing needs a connection.
 

@@ -141,13 +141,24 @@ public class GameTests
     }
 
     [Fact]
-    public void Anonymous_seat_stays_anonymous_after_signing_in()
+    public void Anonymous_seat_moves_to_the_account_after_signing_in()
     {
         var game = NewGame();
         game.Join(new(A));
         game.Join(new(A, "alice"));
 
-        Assert.Null(Assert.Single(game.Players).UserId);
+        Assert.Equal("alice", Assert.Single(game.Players).UserId);
+    }
+
+    [Fact]
+    public void Account_cannot_claim_both_seats_or_the_seat_of_another_account()
+    {
+        var game = NewGame();
+        game.Join(new(A, "alice"));
+        game.Join(new(B));
+
+        Assert.False(game.Claim(new(B, "alice")));
+        Assert.False(game.Claim(new(A, "bob")));
     }
 
     [Fact]

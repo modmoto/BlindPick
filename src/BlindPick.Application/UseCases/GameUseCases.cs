@@ -43,6 +43,20 @@ public sealed class GetMyPicks(IGameRepository games)
             .Select(g => new SavedPick(g.Id, g.CreatedAt, g.ViewFor(new PlayerKey(null, userId))))];
 }
 
+/// <summary>Takes over the seats a browser holds anonymously, once its user has signed in.</summary>
+public sealed class ClaimSeats(IGameRepository games)
+{
+    public async Task ExecuteAsync(string userId, IReadOnlyDictionary<Guid, string> tokens, CancellationToken ct = default)
+    {
+        foreach (var (id, token) in tokens)
+        {
+            var key = new PlayerKey(token, userId);
+            if ((await games.FindAsync(id, ct))?.Claim(key) == true)
+                await GameUpdate.RunAsync(games, id, g => g.Claim(key), key, ct);
+        }
+    }
+}
+
 /// <summary>Runs in the sync process: anonymous games older than a month are deleted.</summary>
 public sealed class CleanupGames(IGameRepository games, IClock clock)
 {

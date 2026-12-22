@@ -14,9 +14,13 @@ internal static class Endpoints
         api.MapGet("/auth-config", (AuthOptions auth) => new AuthConfigDto(auth.Authority, auth.ClientId,
             ["openid", "profile", "email", auth.Audience, "offline_access"])); // a refresh token
 
-        api.MapGet("/me/picks", async (ClaimsPrincipal user, GetMyPicks picks, CancellationToken ct) =>
-                (await picks.ExecuteAsync(UserId(user)!, ct))
-                .Select(p => new SavedPickDto(p.Id, p.CreatedAt, ToDto(p.View))))
+        api.MapPost("/me/picks", async (DeviceSeatsDto device, ClaimsPrincipal user, ClaimSeats claim, GetMyPicks picks,
+                CancellationToken ct) =>
+            {
+                await claim.ExecuteAsync(UserId(user)!, device.Tokens, ct);
+                return (await picks.ExecuteAsync(UserId(user)!, ct))
+                    .Select(p => new SavedPickDto(p.Id, p.CreatedAt, ToDto(p.View)));
+            })
             .RequireAuthorization();
 
         api.MapPost("/games", async (CreateGame create, CancellationToken ct) =>
