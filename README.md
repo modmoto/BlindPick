@@ -1,14 +1,14 @@
 <h1 align="center">BlindPick</h1>
 
 <p align="center"><b>Two lists. One pick. No peeking.</b><br>
-A tiny anonymous web app for a StarCraft-style blind pick: both players write two lists, each picks one in secret,
+A tiny web app for a StarCraft-style blind pick: both players write two lists, each picks one in secret,
 and the picks are revealed only when both have chosen.</p>
 
 <p align="center"><img src="docs/screenshots/home.png" alt="Start page" width="720"></p>
 
 ## How it works
 
-1. **Start a blind pick.** One click creates a game and a unique link. No sign-up, no account.
+1. **Start a blind pick.** One click creates a game and a unique link. No sign-up needed.
 2. **Invite your opponent.** Tap *Invite* and let them scan the QR code, or switch to the link and copy it (on a computer the link is shown first). The overlay closes by itself as soon as they are there. The first person who opens it takes the second seat, anyone after that sees that the game is full.
    Your browser remembers your seat, so closing the tab by accident is fine: just open the link again.
 3. **Write two lists** (A and B) and **pick one**. You can switch the pick or edit the lists as often as you like, as
@@ -28,9 +28,9 @@ and the picks are revealed only when both have chosen.</p>
 - **Nothing gets lost.** Both lists and your pick are saved while you type, so closing the tab is fine. Your lists are the
   default in your next game.
 - **No text needed.** A name is enough, and even an empty list can be picked.
-- **Fully anonymous.** No login, no cookies, no tracking. A random key in the browser's local storage proves your seat
-  (not shared between devices).
-- **Throwaway.** A daily Hangfire job deletes games older than 30 days.
+- **Sign-in is optional.** Anonymously, a random key in the browser's local storage proves your seat. Signed in, the picks
+  you start or join are kept under *My picks* and open on every device. No tracking.
+- **Throwaway.** A daily Hangfire job deletes anonymous games older than 30 days.
 - **PWA.** Installable and works offline for the app shell; playing needs a connection.
 
 ## Under the hood
@@ -61,6 +61,17 @@ dotnet test
 ```
 
 In Rider: use the shared run configs from `.run/`.
+
+## Sign-in
+
+OpenID Connect with `modmoto/IdentityServer`; the app is a public client (`blindpick`, code flow with PKCE), no secret
+anywhere.
+
+| Setting (env: `Auth__…`) | Default |
+|---|---|
+| `Auth:Authority` | `https://identity.modmoto.dev`; in Development `https://test.identity.modmoto.dev` |
+| `Auth:ClientId` | `blindpick` |
+| `Auth:Audience` | `blindpick-api` |
 
 ## PWA
 
@@ -98,3 +109,4 @@ and the env file to `/usr/local/release-compose/blindpick/Test|Prod` and starts 
 | `DB_SECRET` | letters and digits only; password of `admin`, applied on the first start only |
 
 3. Domain (https://blindpick.modmoto.dev, test https://test.blindpick.modmoto.dev) and database backup: repo `modmoto/host-bootstrap`.
+4. Sign-in: client `blindpick` in the repo `modmoto/IdentityServer`.

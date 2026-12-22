@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddScoped<JoinGame>();
         services.AddScoped<SaveLists>();
         services.AddScoped<GetGame>();
+        services.AddScoped<GetMyPicks>();
         return services;
     }
 

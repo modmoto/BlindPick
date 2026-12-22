@@ -21,7 +21,8 @@ Design, decisions and open points: [docs/design.md](docs/design.md). Running and
 - `Adapters.*`: implement or drive the ports. `Rest` serves the API and hosts the Blazor WebAssembly app, `Sync` runs
   the Hangfire jobs, `Mongo` stores data and jobs. Each external system gets its own adapter project.
 - `Web`: Blazor WebAssembly PWA, depends on `Contracts` and `Domain` only.
-- No sign-in anywhere: the site is fully anonymous. The Hangfire dashboard only runs in the sync process (local access).
+- Sign-in (OpenID Connect) is optional: everything works anonymously, only "My picks" needs it. No admin area; the
+  Hangfire dashboard only runs in the sync process (local access).
 - `Contracts`: DTOs shared by API and app.
 
 ## Configuration and secrets
@@ -37,6 +38,8 @@ Design, decisions and open points: [docs/design.md](docs/design.md). Running and
 - `wwwroot/index.html` loads `_framework/blazor.webassembly.js` without a fingerprint placeholder – otherwise the
   published PWA hangs on "Loading".
 - The service worker only works in the publish build.
+- Signing in needs the client at the identity provider (repo `modmoto/IdentityServer`), also for `http://localhost:5180`.
+- Calls that must not go out without the token of a signed-in user are listed in `BearerWhenSignedIn.NeedsSignIn`.
 - Hangfire.Mongo needs `CheckQueuedJobsStrategy.TailNotificationsCollection` (standalone mongod without a replica set).
 - A new project must be added to the `Dockerfile` (`COPY` of its csproj) and to the solution file.
 - UI checks without touching local data: run with `Mongo__Database=blindpick_uitest`.

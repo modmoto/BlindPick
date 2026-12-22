@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using BlindPick.Application.UseCases;
 using BlindPick.Contracts;
 using BlindPick.Domain.Games;
@@ -10,24 +11,35 @@ internal static class Endpoints
     {
         var api = app.MapGroup("/api");
 
+        api.MapGet("/auth-config", (AuthOptions auth) => new AuthConfigDto(auth.Authority, auth.ClientId,
+            ["openid", "profile", "email", auth.Audience, "offline_access"])); // a refresh token
+
+        api.MapGet("/me/picks", async (ClaimsPrincipal user, GetMyPicks picks, CancellationToken ct) =>
+                (await picks.ExecuteAsync(UserId(user)!, ct))
+                .Select(p => new SavedPickDto(p.Id, p.CreatedAt, ToDto(p.View))))
+            .RequireAuthorization();
+
         api.MapPost("/games", async (CreateGame create, CancellationToken ct) =>
             new GameCreatedDto(await create.ExecuteAsync(ct)));
 
         api.MapPost("/games/{id:guid}/join", async (Guid id, HttpRequest request, JoinGame join, CancellationToken ct) =>
-            ToDto(await join.ExecuteAsync(id, Token(request), ct)));
+            ToDto(await join.ExecuteAsync(id, Key(request), ct)));
 
         api.MapGet("/games/{id:guid}", async (Guid id, HttpContext http, GetGame get, CancellationToken ct) =>
-            await get.ExecuteAsync(id, Token(http.Request), ct) is { } view
+            await get.ExecuteAsync(id, Key(http.Request), ct) is { } view
                 ? Unchanged.OrOk(http, ToDto(view))
                 : Results.NotFound());
 
         api.MapPut("/games/{id:guid}/lists", async (Guid id, SaveListsDto body, HttpRequest request, SaveLists save,
                 CancellationToken ct) =>
-            ToDto(await save.ExecuteAsync(id, Token(request), body.ListA, body.ListB,
+            ToDto(await save.ExecuteAsync(id, Key(request), body.ListA, body.ListB,
                 body.Pick == 0 ? null : (Side)body.Pick, ct)));
     }
 
-    private static string? Token(HttpRequest request) => request.Headers["X-Player-Token"].FirstOrDefault();
+    private static PlayerKey Key(HttpRequest request) =>
+        new(request.Headers["X-Player-Token"].FirstOrDefault(), UserId(request.HttpContext.User));
+
+    private static string? UserId(ClaimsPrincipal user) => user.FindFirst("sub")?.Value;
 
     private static GameDto ToDto(PlayerView v) =>
         new(v.IsPlayer, v.OpponentJoined, v.HasChosen, v.OpponentHasChosen, v.ListA, v.ListB, (int?)v.Pick ?? 0, v.MyList,

@@ -25,6 +25,8 @@ internal sealed class MongoContext
 
     public async Task EnsureIndexesAsync()
     {
+        await Games.Indexes.CreateOneAsync(
+            new CreateIndexModel<GameDoc>(Builders<GameDoc>.IndexKeys.Ascending("Players.UserId")));
         try
         {
             await Games.Indexes.CreateOneAsync(

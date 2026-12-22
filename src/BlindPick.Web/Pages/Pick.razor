@@ -212,7 +212,11 @@ else
         var result = await Api.GetGameAsync(Id, _token);
         _offline = false;
         // a save in the meantime has the newer state
-        if (result.Game is not null && saves == _saves) _game = result.Game;
+        if (result.Game is not null && saves == _saves)
+        {
+            _game = result.Game;
+            if (!_unsent) (_left, _right, _side) = (_game.ListA, _game.ListB, _game.Pick);
+        }
         if (_game?.OpponentList is not null) (_message, _unsent) = (null, false);
 
         if (wasAlone && _inviting && _game?.OpponentJoined == true)
@@ -229,7 +233,7 @@ else
     private async Task EditedAsync()
     {
         var takesPickBack = _side != 0;
-        _side = 0;
+        (_side, _unsent) = (0, true);
         await Preferences.SetStringAsync(ListsKey, JsonSerializer.Serialize(new Draft(_left, _right, 0)));
         if (takesPickBack)
         {
@@ -237,7 +241,6 @@ else
             return;
         }
 
-        _unsent = true;
         await SaveDraftAsync();
         _pause?.Cancel();
         var pause = _pause = new CancellationTokenSource();

@@ -13,8 +13,8 @@ public class GameTests
     private static Game NewGameWithBoth()
     {
         var game = NewGame();
-        game.Join(A);
-        game.Join(B);
+        game.Join(new(A));
+        game.Join(new(B));
         return game;
     }
 
@@ -22,18 +22,18 @@ public class GameTests
     public void Third_person_cannot_join()
     {
         var game = NewGame();
-        game.Join(A);
-        game.Join(B);
+        game.Join(new(A));
+        game.Join(new(B));
 
-        Assert.Throws<DomainException>(() => game.Join("cccccccccccccccccccc"));
+        Assert.Throws<DomainException>(() => game.Join(new("cccccccccccccccccccc")));
     }
 
     [Fact]
     public void Joining_again_keeps_the_seat()
     {
         var game = NewGame();
-        game.Join(A);
-        game.Join(A);
+        game.Join(new(A));
+        game.Join(new(A));
 
         Assert.Single(game.Players);
     }
@@ -42,35 +42,35 @@ public class GameTests
     public void Opponent_pick_stays_hidden_until_both_picked()
     {
         var game = NewGameWithBoth();
-        game.Save(A, "mine", "", Side.A);
-        game.Save(B, "their a", "their b", null);
+        game.Save(new(A), "mine", "", Side.A);
+        game.Save(new(B), "their a", "their b", null);
 
-        var view = game.ViewFor(A);
+        var view = game.ViewFor(new(A));
         Assert.True(view.HasChosen);
         Assert.False(view.OpponentHasChosen);
         Assert.Null(view.OpponentList);
-        Assert.Null(game.ViewFor(B).OpponentList);
+        Assert.Null(game.ViewFor(new(B)).OpponentList);
     }
 
     [Fact]
     public void Only_the_picked_lists_are_revealed()
     {
         var game = NewGameWithBoth();
-        game.Save(A, " first ", "not picked", Side.A);
-        game.Save(B, "not picked either", "second", Side.B);
+        game.Save(new(A), " first ", "not picked", Side.A);
+        game.Save(new(B), "not picked either", "second", Side.B);
 
-        Assert.Equal("second", game.ViewFor(A).OpponentList);
-        Assert.Equal("first", game.ViewFor(B).OpponentList);
-        Assert.Equal("first", game.ViewFor(A).MyList);
+        Assert.Equal("second", game.ViewFor(new(A)).OpponentList);
+        Assert.Equal("first", game.ViewFor(new(B)).OpponentList);
+        Assert.Equal("first", game.ViewFor(new(A)).MyList);
     }
 
     [Fact]
     public void Lists_are_kept_for_coming_back()
     {
         var game = NewGameWithBoth();
-        game.Save(A, "one", "two", null);
+        game.Save(new(A), "one", "two", null);
 
-        var view = game.ViewFor(A);
+        var view = game.ViewFor(new(A));
         Assert.Equal(("one", "two", false), (view.ListA, view.ListB, view.HasChosen));
     }
 
@@ -78,33 +78,33 @@ public class GameTests
     public void Pick_can_be_switched_and_taken_back_until_the_opponent_picked()
     {
         var game = NewGameWithBoth();
-        game.Save(A, "one", "two", Side.A);
-        game.Save(A, "one", "two", Side.B);
-        Assert.Equal("two", game.ViewFor(A).MyList);
+        game.Save(new(A), "one", "two", Side.A);
+        game.Save(new(A), "one", "two", Side.B);
+        Assert.Equal("two", game.ViewFor(new(A)).MyList);
 
-        game.Save(A, "one", "two edited", null);
-        Assert.False(game.ViewFor(A).HasChosen);
+        game.Save(new(A), "one", "two edited", null);
+        Assert.False(game.ViewFor(new(A)).HasChosen);
     }
 
     [Fact]
     public void Nothing_changes_once_both_picked()
     {
         var game = NewGameWithBoth();
-        game.Save(A, "one", "", Side.A);
-        game.Save(B, "other", "", Side.A);
+        game.Save(new(A), "one", "", Side.A);
+        game.Save(new(B), "other", "", Side.A);
 
-        Assert.Throws<DomainException>(() => game.Save(A, "two", "", Side.A));
-        Assert.Throws<DomainException>(() => game.Save(A, "one", "", null));
+        Assert.Throws<DomainException>(() => game.Save(new(A), "two", "", Side.A));
+        Assert.Throws<DomainException>(() => game.Save(new(A), "one", "", null));
     }
 
     [Fact]
     public void An_empty_list_can_be_picked()
     {
         var game = NewGameWithBoth();
-        game.Save(A, null, "other", Side.A);
-        game.Save(B, "x", "", Side.B);
+        game.Save(new(A), null, "other", Side.A);
+        game.Save(new(B), "x", "", Side.B);
 
-        var view = game.ViewFor(B);
+        var view = game.ViewFor(new(B));
         Assert.Equal((Side.A, ""), (view.OpponentPick, view.OpponentList));
     }
 
@@ -112,13 +112,45 @@ public class GameTests
     public void Stranger_sees_nothing_and_cannot_choose()
     {
         var game = NewGame();
-        game.Join(A);
+        game.Join(new(A));
 
-        Assert.False(game.ViewFor(B).IsPlayer);
-        Assert.Throws<DomainException>(() => game.Save(B, "x", "", Side.A));
+        Assert.False(game.ViewFor(new(B)).IsPlayer);
+        Assert.Throws<DomainException>(() => game.Save(new(B), "x", "", Side.A));
+    }
+
+    [Fact]
+    public void Account_keeps_its_seat_on_another_device()
+    {
+        var game = NewGame();
+        game.Join(new(A, "alice"));
+        game.Join(new(B, "alice"));
+
+        Assert.Single(game.Players);
+        Assert.True(game.ViewFor(new(B, "alice")).IsPlayer);
+        Assert.False(game.ViewFor(new(B)).IsPlayer);
+    }
+
+    [Fact]
+    public void Another_account_cannot_use_the_seat_through_a_shared_browser()
+    {
+        var game = NewGame();
+        game.Join(new(A, "alice"));
+
+        Assert.False(game.ViewFor(new(A, "bob")).IsPlayer);
+        Assert.True(game.ViewFor(new(A)).IsPlayer);
+    }
+
+    [Fact]
+    public void Anonymous_seat_stays_anonymous_after_signing_in()
+    {
+        var game = NewGame();
+        game.Join(new(A));
+        game.Join(new(A, "alice"));
+
+        Assert.Null(Assert.Single(game.Players).UserId);
     }
 
     [Fact]
     public void Short_token_is_refused() =>
-        Assert.Throws<DomainException>(() => NewGame().Join("short"));
+        Assert.Throws<DomainException>(() => NewGame().Join(new("short")));
 }

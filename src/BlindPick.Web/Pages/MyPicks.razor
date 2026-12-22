@@ -1,0 +1,81 @@
+@page "/my-picks"
+@inject Api Api
+@inject Session Session
+@inject NavigationManager Nav
+
+<PageTitle>My picks</PageTitle>
+
+<h1 class="label">My picks</h1>
+
+@if (_signedOut)
+{
+    <div class="panel center">
+        <p class="muted">Sign in to see your picks on every device.</p>
+        <button type="button" class="btn" @onclick="@(() => Nav.NavigateToLogin("authentication/login"))">Sign in</button>
+    </div>
+}
+else if (_offline)
+{
+    <p class="error center-text" role="alert">No connection to the server – please try again later.</p>
+    <p class="center-text"><button type="button" class="btn" @onclick="LoadAsync">Try again</button></p>
+}
+else if (_picks is null)
+{
+    <p class="muted center-text" role="status">Loading …</p>
+}
+else if (_picks.Count == 0)
+{
+    <p class="muted">Nothing here yet. Picks you start or join while signed in show up here.</p>
+}
+else
+{
+    @foreach (var pick in _picks)
+    {
+        <a class="panel pick" href="pick/@pick.Id">
+            <p class="label">@pick.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture) · @State(pick.Game)</p>
+            @if (pick.Game.OpponentList is null)
+            {
+                <p class="preview">A@(pick.Game.Pick == 1 ? " (picked)" : ""): @Preview(pick.Game.ListA)</p>
+                <p class="preview">B@(pick.Game.Pick == 2 ? " (picked)" : ""): @Preview(pick.Game.ListB)</p>
+            }
+            else
+            {
+                <p class="preview">You: @Preview(pick.Game.MyList)</p>
+                <p class="preview">Opponent: @Preview(pick.Game.OpponentList)</p>
+            }
+        </a>
+    }
+}
+
+@code {
+    private IReadOnlyList<SavedPickDto>? _picks;
+    private bool _signedOut;
+    private bool _offline;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _offline = false;
+        if (!await Session.WasSignedInAsync() && await Session.UserAsync() is null)
+        {
+            _signedOut = true;
+            return;
+        }
+        try
+        {
+            _picks = await Api.MyPicksAsync();
+            _signedOut = _picks is null;
+        }
+        catch (HttpRequestException) { _offline = true; }
+    }
+
+    private static string State(GameDto game) =>
+        game.OpponentList is not null ? "Revealed"
+        : !game.OpponentJoined ? "Waiting for opponent"
+        : game.HasChosen ? "Opponent is choosing"
+        : "Your turn";
+
+    private static string Preview(string? list) =>
+        string.IsNullOrWhiteSpace(list) ? "Nothing written down." : list.Trim().Split('\n')[0];
+}

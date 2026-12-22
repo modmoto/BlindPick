@@ -8,6 +8,7 @@ services:
     environment:
       - Mongo__ConnectionString=mongodb://admin:${DB_SECRET}@mongo-db-blindpick-${CONTAINER_SUFFIX}:27017/?authSource=admin
       # host of this stage's identity provider (no "https://"); unset or empty = production
+      - Auth__Authority=https://${IDENTITY_BASE_URI:-identity.modmoto.dev}
     depends_on:
       - mongo-db
     networks:

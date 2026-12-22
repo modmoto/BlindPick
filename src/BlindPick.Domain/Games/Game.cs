@@ -17,9 +17,15 @@ public sealed record PlayerView(bool IsPlayer, bool OpponentJoined, bool HasChos
     public string? MyList => Pick switch { Side.A => ListA.Trim(), Side.B => ListB.Trim(), _ => null };
 }
 
-public sealed class Player(string token, string listA = "", string listB = "", Side? pick = null)
+/// <summary>Who is asking: the random key of the browser and, when signed in, the account.</summary>
+public sealed record PlayerKey(string? Token, string? UserId = null);
+
+public sealed class Player(string token, string listA = "", string listB = "", Side? pick = null, string? userId = null)
 {
     public string Token { get; } = token;
+
+    /// <summary>The account the seat belongs to, null for an anonymous seat.</summary>
+    public string? UserId { get; } = userId;
     public string ListA { get; internal set; } = listA;
     public string ListB { get; internal set; } = listB;
     public Side? Pick { get; internal set; } = pick;
@@ -52,19 +58,19 @@ public sealed class Game
         new(id, createdAt, version, [.. players]);
 
     /// <summary>Claims a free seat, or recognises a player who already has one.</summary>
-    public void Join(string? token)
+    public void Join(PlayerKey key)
     {
-        RequireToken(token);
-        if (Find(token!) is not null) return;
+        RequireToken(key.Token);
+        if (Find(key) is not null) return;
         if (_players.Count >= MaxPlayers) throw new DomainException("This game already has two players.");
-        _players.Add(new Player(token!));
+        _players.Add(new Player(key.Token!, userId: key.UserId));
     }
 
     /// <summary>Stores both lists and the pick (null: none). Locked once both players have picked.</summary>
-    public void Save(string? token, string? listA, string? listB, Side? pick)
+    public void Save(PlayerKey key, string? listA, string? listB, Side? pick)
     {
-        RequireToken(token);
-        var player = Find(token!) ?? throw new DomainException("You are not a player of this game.");
+        RequireToken(key.Token);
+        var player = Find(key) ?? throw new DomainException("You are not a player of this game.");
         if (_players.Count == MaxPlayers && _players.All(p => p.Pick is not null))
             throw new DomainException("Both players have chosen, the picks are locked.");
         var a = listA ?? "";
@@ -75,9 +81,9 @@ public sealed class Game
         (player.ListA, player.ListB, player.Pick) = (a, b, pick);
     }
 
-    public PlayerView ViewFor(string? token)
+    public PlayerView ViewFor(PlayerKey key)
     {
-        var me = string.IsNullOrEmpty(token) ? null : Find(token);
+        var me = Find(key);
         if (me is null) return new PlayerView(false, _players.Count > 0, false, false, "", "", null, null, null);
 
         var other = _players.FirstOrDefault(p => p != me);
@@ -87,9 +93,17 @@ public sealed class Game
             revealed ? other!.Picked : null);
     }
 
-    private Player? Find(string token) =>
-        _players.FirstOrDefault(p => CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(p.Token), Encoding.UTF8.GetBytes(token)));
+    /// <summary>
+    /// The account's seat, else the one of this browser. A signed-in user never gets the seat of another account
+    /// through a shared browser.
+    /// </summary>
+    private Player? Find(PlayerKey key) =>
+        (key.UserId is null ? null : _players.FirstOrDefault(p => p.UserId == key.UserId))
+        ?? _players.FirstOrDefault(p => (key.UserId is null || p.UserId is null) && SameToken(p.Token, key.Token));
+
+    private static bool SameToken(string expected, string? actual) =>
+        actual is not null && CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(actual));
 
     private static void RequireToken(string? token)
     {

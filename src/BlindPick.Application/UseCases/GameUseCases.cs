@@ -16,30 +16,40 @@ public sealed class CreateGame(IGameRepository games, IClock clock)
 
 public sealed class JoinGame(IGameRepository games)
 {
-    public Task<PlayerView> ExecuteAsync(Guid id, string? token, CancellationToken ct = default) =>
-        GameUpdate.RunAsync(games, id, g => g.Join(token), token, ct);
+    public Task<PlayerView> ExecuteAsync(Guid id, PlayerKey key, CancellationToken ct = default) =>
+        GameUpdate.RunAsync(games, id, g => g.Join(key), key, ct);
 }
 
 public sealed class SaveLists(IGameRepository games)
 {
-    public Task<PlayerView> ExecuteAsync(Guid id, string? token, string? listA, string? listB, Side? pick,
+    public Task<PlayerView> ExecuteAsync(Guid id, PlayerKey key, string? listA, string? listB, Side? pick,
         CancellationToken ct = default) =>
-        GameUpdate.RunAsync(games, id, g => g.Save(token, listA, listB, pick), token, ct);
+        GameUpdate.RunAsync(games, id, g => g.Save(key, listA, listB, pick), key, ct);
 }
 
 public sealed class GetGame(IGameRepository games)
 {
-    public async Task<PlayerView?> ExecuteAsync(Guid id, string? token, CancellationToken ct = default) =>
-        (await games.FindAsync(id, ct))?.ViewFor(token);
+    public async Task<PlayerView?> ExecuteAsync(Guid id, PlayerKey key, CancellationToken ct = default) =>
+        (await games.FindAsync(id, ct))?.ViewFor(key);
 }
 
-/// <summary>Runs in the sync process: games older than a month are deleted.</summary>
+public sealed record SavedPick(Guid Id, DateTimeOffset CreatedAt, PlayerView View);
+
+/// <summary>The games an account has a seat in, newest first.</summary>
+public sealed class GetMyPicks(IGameRepository games)
+{
+    public async Task<IReadOnlyList<SavedPick>> ExecuteAsync(string userId, CancellationToken ct = default) =>
+        [.. (await games.FindByUserAsync(userId, ct))
+            .Select(g => new SavedPick(g.Id, g.CreatedAt, g.ViewFor(new PlayerKey(null, userId))))];
+}
+
+/// <summary>Runs in the sync process: anonymous games older than a month are deleted.</summary>
 public sealed class CleanupGames(IGameRepository games, IClock clock)
 {
     public static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
 
     public Task<long> ExecuteAsync(CancellationToken ct = default) =>
-        games.DeleteCreatedBeforeAsync(clock.Now - MaxAge, ct);
+        games.DeleteAnonymousCreatedBeforeAsync(clock.Now - MaxAge, ct);
 }
 
 public sealed class RequestCleanup(ISyncQueue queue)
@@ -52,7 +62,7 @@ internal static class GameUpdate
     private const int Attempts = 5;
 
     /// <summary>Two players may write at the same moment: reload and try again when the game changed meanwhile.</summary>
-    public static async Task<PlayerView> RunAsync(IGameRepository games, Guid id, Action<Game> change, string? token,
+    public static async Task<PlayerView> RunAsync(IGameRepository games, Guid id, Action<Game> change, PlayerKey key,
         CancellationToken ct)
     {
         for (var attempt = 1; ; attempt++)
@@ -62,7 +72,7 @@ internal static class GameUpdate
             try
             {
                 await games.SaveAsync(game, ct);
-                return game.ViewFor(token);
+                return game.ViewFor(key);
             }
             catch (ConcurrentUpdateException) when (attempt < Attempts) { }
         }

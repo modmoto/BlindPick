@@ -10,3 +10,7 @@ public sealed record GameDto(bool IsPlayer, bool OpponentJoined, bool HasChosen,
 public sealed record SaveListsDto(string? ListA, string? ListB, int Pick);
 
 public sealed record ErrorDto(string Message);
+
+public sealed record AuthConfigDto(string Authority, string ClientId, IReadOnlyList<string> Scopes);
+
+public sealed record SavedPickDto(Guid Id, DateTimeOffset CreatedAt, GameDto Game);

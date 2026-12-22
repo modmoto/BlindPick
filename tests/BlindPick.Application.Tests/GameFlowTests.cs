@@ -18,12 +18,12 @@ public class GameFlowTests
     {
         var id = await new CreateGame(_games, new SystemClock()).ExecuteAsync(Ct);
         var join = new JoinGame(_games);
-        await join.ExecuteAsync(id, A, Ct);
-        await join.ExecuteAsync(id, B, Ct);
+        await join.ExecuteAsync(id, new(A), Ct);
+        await join.ExecuteAsync(id, new(B), Ct);
         var save = new SaveLists(_games);
 
-        await save.ExecuteAsync(id, A, "left", "", Side.A, Ct);
-        var view = await save.ExecuteAsync(id, B, "", "right", Side.B, Ct);
+        await save.ExecuteAsync(id, new(A), "left", "", Side.A, Ct);
+        var view = await save.ExecuteAsync(id, new(B), "", "right", Side.B, Ct);
 
         Assert.Equal("left", view.OpponentList);
     }
@@ -33,15 +33,15 @@ public class GameFlowTests
     {
         var id = await new CreateGame(_games, new SystemClock()).ExecuteAsync(Ct);
         var join = new JoinGame(_games);
-        await join.ExecuteAsync(id, A, Ct);
-        await join.ExecuteAsync(id, B, Ct);
+        await join.ExecuteAsync(id, new(A), Ct);
+        await join.ExecuteAsync(id, new(B), Ct);
 
-        await Assert.ThrowsAsync<DomainException>(() => join.ExecuteAsync(id, "cccccccccccccccccccc", Ct));
+        await Assert.ThrowsAsync<DomainException>(() => join.ExecuteAsync(id, new("cccccccccccccccccccc"), Ct));
     }
 
     [Fact]
     public async Task Unknown_game_has_no_view() =>
-        Assert.Null(await new GetGame(_games).ExecuteAsync(Guid.NewGuid(), A, Ct));
+        Assert.Null(await new GetGame(_games).ExecuteAsync(Guid.NewGuid(), new(A), Ct));
 
     [Fact]
     public async Task Cleanup_deletes_only_old_games()
@@ -54,6 +54,22 @@ public class GameFlowTests
 
         Assert.Null(await _games.FindAsync(oldId, Ct));
         Assert.NotNull(await _games.FindAsync(freshId, Ct));
+    }
+
+    [Fact]
+    public async Task My_picks_holds_only_own_games_and_survives_the_cleanup()
+    {
+        var old = new FixedClock(DateTimeOffset.UtcNow - TimeSpan.FromDays(40));
+        var mine = await new CreateGame(_games, old).ExecuteAsync(Ct);
+        var other = await new CreateGame(_games, new SystemClock()).ExecuteAsync(Ct);
+        await new JoinGame(_games).ExecuteAsync(mine, new(A, "alice"), Ct);
+        await new JoinGame(_games).ExecuteAsync(other, new(B), Ct);
+
+        await new CleanupGames(_games, new SystemClock()).ExecuteAsync(Ct);
+
+        var pick = Assert.Single(await new GetMyPicks(_games).ExecuteAsync("alice", Ct));
+        Assert.Equal(mine, pick.Id);
+        Assert.True(pick.View.IsPlayer);
     }
 
     private sealed class FixedClock(DateTimeOffset now) : IClock

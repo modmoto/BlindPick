@@ -14,6 +14,15 @@ public sealed class Api(HttpClient http)
         return (await response.Content.ReadFromJsonAsync<GameCreatedDto>())!.Id;
     });
 
+    /// <summary>Null when the sign-in is over.</summary>
+    public Task<IReadOnlyList<SavedPickDto>?> MyPicksAsync() => OrOfflineAsync(async () =>
+    {
+        var response = await http.GetAsync("api/me/picks");
+        if (response.StatusCode == HttpStatusCode.Unauthorized) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<IReadOnlyList<SavedPickDto>>();
+    });
+
     /// <summary>Claims a seat or recognises the player. Error is set when the game is full or missing.</summary>
     public Task<GameResult> JoinAsync(Guid id, string token) => SendAsync(HttpMethod.Post, $"api/games/{id}/join", token);
 
